@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 def _mediapipe_drawing() -> tuple[Any, Any, Any]:
     """MediaPipe's landmark protos, drawing helpers and pose connections.
 
-    Imported the first time a skeleton is drawn (in the video thread, after the extractor has waited for
-    `preload`), never when the application starts.
+    Imported the first time a skeleton is drawn (in the video thread, after the extractor has imported
+    MediaPipe), never when the application starts.
     """
     from mediapipe.framework.formats import landmark_pb2
     from mediapipe.python.solutions import drawing_utils, pose

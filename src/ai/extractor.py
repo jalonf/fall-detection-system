@@ -8,7 +8,6 @@ import cv2
 import numpy as np
 from dotenv import load_dotenv
 
-from src.ai import preload
 from src.dtos.skeleton import Skeleton
 from src.paths import POSE_MODEL, from_root
 
@@ -46,9 +45,8 @@ class MediaPipeExtractor:
         if model_path is None:
             model_path = str(from_root(os.getenv("POSE_LANDMARKER_MODEL_PATH") or POSE_MODEL))
         logger.info("Initializing robust MediaPipeExtractor with model path: %s", model_path)
-        # MediaPipe takes seconds to import: `preload` loads it in the background after the window
-        # appears, never when the application starts. This waits for it (in the video thread).
-        preload.wait()
+        # MediaPipe takes seconds to import, so it is imported here (in the video thread), when the
+        # first monitoring starts, never when the application starts.
         import mediapipe as mp
         from mediapipe.tasks.python.core.base_options import BaseOptions
         from mediapipe.tasks.python.vision.core.vision_task_running_mode import (

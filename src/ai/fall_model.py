@@ -5,8 +5,6 @@ from collections.abc import Callable
 
 import numpy as np
 
-from src.ai import preload
-
 logger = logging.getLogger(__name__)
 
 POSE_VALUES = 99   # model input per frame: 33 landmarks x (x, y, z)
@@ -54,9 +52,8 @@ def load_fall_model(model_path: str, seq_len: int) -> Callable[[np.ndarray], flo
         FallModelError: If the file cannot be loaded or the model does not take those windows
             and return one probability.
     """
-    # TensorFlow takes seconds to import: `preload` loads it in the background after the window
-    # appears, never when the application starts. This waits for it (in the fall detection thread).
-    preload.wait()
+    # TensorFlow takes seconds to import, so it is imported here (in the fall detection thread), when
+    # the first monitoring starts, never when the application starts.
     import tensorflow as tf
 
     try:
