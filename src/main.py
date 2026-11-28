@@ -13,6 +13,7 @@ from src.database.models.fall_event import FallEvent
 from src.database.models.patient import Patient
 from src.database.models.user import User
 from src.navigation.coordinator import AppCoordinator
+from src.paths import LOG_FILE
 from src.views import icons
 from src.views.theme import APP_NAME, ThemeManager
 
@@ -54,7 +55,7 @@ if __name__ == "__main__":
         format="%(asctime)s [%(levelname)s] [%(threadName)s] %(name)s: %(message)s",   # which thread wrote it
         handlers=[
             logging.StreamHandler(sys.stdout),
-            logging.FileHandler("app.log", encoding="utf-8")
+            logging.FileHandler(LOG_FILE, encoding="utf-8")
         ]
     )
 

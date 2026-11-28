@@ -27,3 +27,13 @@ ESDE_ZIP = RISK_RAW_DIR / "ESdEadulto_2025.zip"
 # Others
 DOCS_DIR = ROOT / "docs"
 DATABASE_FILE = ROOT / "app.db"
+LOG_FILE = ROOT / "app.log"
+
+
+def from_root(path: str | Path) -> Path:
+    """The path itself if it is absolute; otherwise taken from the project root (not the working directory).
+
+    Used for paths written in the `.env` file, such as `models/pose/pose_landmarker_heavy.task`.
+    """
+    path = Path(path)
+    return path if path.is_absolute() else ROOT / path

@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 from src.ai import preload
 from src.dtos.skeleton import Skeleton
-from src.paths import POSE_MODEL
+from src.paths import POSE_MODEL, from_root
 
 load_dotenv()
 
@@ -33,15 +33,18 @@ class MediaPipeExtractor:
     Args:
         min_detection_confidence: Minimum confidence to detect (and keep) a person.
         min_tracking_confidence: Minimum confidence to keep tracking between frames.
-        model_path: The `.task` model (`POSE_LANDMARKER_MODEL_PATH` overrides the default).
+        model_path: The `.task` model. By default `POSE_LANDMARKER_MODEL_PATH` (a relative path is
+            taken from the project root) or, without it, the full pose model.
     """
 
     def __init__(
         self,
         min_detection_confidence: float = 0.6,
         min_tracking_confidence: float = 0.6,
-        model_path: str = os.getenv("POSE_LANDMARKER_MODEL_PATH", str(POSE_MODEL)),
+        model_path: str | None = None,
     ):
+        if model_path is None:
+            model_path = str(from_root(os.getenv("POSE_LANDMARKER_MODEL_PATH") or POSE_MODEL))
         logger.info("Initializing robust MediaPipeExtractor with model path: %s", model_path)
         # MediaPipe takes seconds to import: `preload` loads it in the background after the window
         # appears, never when the application starts. This waits for it (in the video thread).

@@ -228,7 +228,7 @@ Created at runtime and ignored by Git: `app.db` (database) and `app.log` (log).
    ```dotenv
    GMAIL_USER=your-account@gmail.com
    GMAIL_APP_PASSWORD=your-16-character-app-password
-   # Optional: use the more accurate (and slower) pose model
+   # Optional: use the more accurate (and slower) pose model (relative to the project root)
    POSE_LANDMARKER_MODEL_PATH=models/pose/pose_landmarker_heavy.task
    ```
 
