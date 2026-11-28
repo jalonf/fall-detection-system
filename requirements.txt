@@ -1,4 +1,4 @@
-# Dependencies of the project. Only the packages the code imports are listed;
+# Dependencies of the project (Python 3.11). Only the packages the code imports are listed;
 # pip resolves their own dependencies.
 
 # Application
@@ -7,18 +7,19 @@ PySide6-Essentials==6.11.1
 # both install the same `cv2` module and overwrite each other.
 opencv-contrib-python==4.10.0.84
 mediapipe==0.10.21
+# mediapipe 0.10.21 needs NumPy 1.x (OpenCV 4.10 and TensorFlow 2.18 accept it too).
 numpy==1.26.4
 tensorflow==2.18.0
+# The .keras fall models were saved with this version of Keras.
+keras==3.15.1
 peewee==4.3.0
 bcrypt==5.0.0
-python-dotenv==1.0.1
-
-# Training scripts (training/)
-scikit-learn==1.6.1
+python-dotenv==1.2.3
+# The risk model (.joblib) was saved with this scikit-learn: an older one may not load it.
+scikit-learn==1.9.1
+joblib==1.6.0
 pandas==2.2.3
-matplotlib==3.11.1
-tqdm==4.67.1
 
-# PDF processing and text embeddings
-pymupdf==1.28.2
-sentence-transformers==6.1.0
+# Training scripts only (training/)
+matplotlib==3.11.1
+tqdm==4.70.1

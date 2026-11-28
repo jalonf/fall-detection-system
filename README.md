@@ -188,7 +188,7 @@ Created at runtime and ignored by Git: `app.db` (database) and `app.log` (log).
 
 ### Prerequisites
 
-* **Python 3.11** (TensorFlow 2.18 supports 3.9 to 3.12)
+* **Python 3.11** (TensorFlow 2.18 supports up to 3.12; scikit-learn 1.9 and Keras 3.15 need 3.11 or later)
 * A webcam
 * A Gmail account with 2-step verification and an
   [app password](https://myaccount.google.com/apppasswords) to send the alert e-mails
