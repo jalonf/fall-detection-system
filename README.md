@@ -45,6 +45,8 @@ every "Start" / "Stop". Each thread is named after its job, and the log shows wh
 2. **Fall detection thread** (`FallDetectionThread`, `fall-detection-thread`): loads the GRU while
    MediaPipe loads in the video thread. It samples the poses at the model's frame rate, so the
    sliding window always covers one second of real time, and runs the GRU on the newest window.
+   A camera slower than the model (a webcam that cannot reach 30 FPS at 1280 × 720) does not
+   stretch the window: the poses it misses are interpolated between its frames.
    If the model is slower than the frames arrive, the waiting poses are added at once and only the
    newest window is analysed, so detection never lags behind. A fall starts when the
    probability reaches 0.6 and ends when it drops below 0.4 (hysteresis), so a probability

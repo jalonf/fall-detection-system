@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 THREAD_NAME = "fall-detection-thread"
 MAX_CONSECUTIVE_ERRORS = 10   # inference failures in a row before the model is given up as broken
+MAX_INTERPOLATED_GAP_MS = 250  # longer gaps between frames (a stalled camera) are not filled in
 _STOP = object()              # put in the queue to end the thread
 
 
@@ -39,8 +40,11 @@ class FallDetectionThread(QThread):
 
     The window always covers one second of real time: poses are sampled by their timestamp at
     the model's frame rate, so a camera that delivers more frames than asked does not squeeze
-    the window (as in training, where the videos were subsampled to 15 or 30 FPS). While nobody
-    is seen, the last pose is repeated, also as in training.
+    the window (as in training, where the videos were subsampled to 15 or 30 FPS). A camera that
+    delivers fewer (a webcam that cannot reach 30 FPS at 1280 x 720) does not stretch it either:
+    the sampling instants it misses are filled in by linear interpolation between its frames, so
+    the model never sees the movement in slow motion. While nobody is seen, the last pose is
+    repeated, also as in training.
 
     Hysteresis decides what a fall is: it starts when the probability reaches `FALL_ON` and ends
     when it drops below `FALL_OFF`, so a probability hovering around 0.5 is one fall, not many.
@@ -79,6 +83,8 @@ class FallDetectionThread(QThread):
         self._tolerance_ms = self._period_ms / 4       # camera jitter accepted around each sample
         self._next_sample_ms: float | None = None
         self._last_pose: np.ndarray | None = None
+        self._last_sample_ms = 0.0                      # timestamp of the frame of `_last_pose`
+        self._warned_slow_source = False
 
     # ------------------------------------------------------------------ video thread
     def push(self, timestamp_ms: float, pose: np.ndarray | None) -> None:
@@ -153,18 +159,40 @@ class FallDetectionThread(QThread):
                 self.fall_detected.emit(probability)     # Qt queues it to the controller
 
     def _add_pose(self, timestamp_ms: float, pose: np.ndarray | None) -> bool:
-        """Adds the pose to the window if it falls on a sampling instant. Returns True if added."""
-        # Sampling: one pose every 1000 / fps ms, so the window always covers one real second.
-        if self._next_sample_ms is None or timestamp_ms > self._next_sample_ms + self._period_ms:
-            self._next_sample_ms = timestamp_ms          # first pose, or after a gap: start again here
-        elif timestamp_ms < self._next_sample_ms - self._tolerance_ms:
-            return False                                 # too early: skip this frame
-        self._next_sample_ms += self._period_ms
+        """Adds the pose to the window if it falls on a sampling instant. Returns True if added.
 
+        Sampling takes one pose every 1000 / fps ms, so the window always covers one real second:
+        frames that arrive before the next instant are skipped, and the instants missed between two
+        frames (a camera slower than the model) are interpolated between them.
+        """
         # While nobody is seen, the last pose is repeated (as in training).
         if pose is not None and pose.size == POSE_VALUES:
-            self._last_pose = pose.reshape(POSE_VALUES)
-        if self._last_pose is None:
+            current = pose.reshape(POSE_VALUES)
+        elif self._last_pose is not None:
+            current = self._last_pose
+        else:
             return False                                 # nobody seen yet: nothing to repeat
-        self._window.append(self._last_pose)
+
+        next_ms, previous, previous_ms = self._next_sample_ms, self._last_pose, self._last_sample_ms
+        if next_ms is None or previous is None or timestamp_ms - previous_ms > MAX_INTERPOLATED_GAP_MS:
+            next_ms = timestamp_ms                       # first pose, or after a long gap: start again here
+        elif timestamp_ms < next_ms - self._tolerance_ms:
+            return False                                 # too early: skip this frame
+        else:
+            # Instants this frame came too late for: interpolated between the previous frame and this one.
+            while next_ms + self._tolerance_ms < timestamp_ms:
+                weight = (next_ms - previous_ms) / (timestamp_ms - previous_ms)
+                self._window.append(previous + weight * (current - previous))
+                next_ms += self._period_ms
+                self._warn_slow_source()
+
+        self._window.append(current)
+        self._last_pose, self._last_sample_ms = current, timestamp_ms
+        self._next_sample_ms = next_ms + self._period_ms
         return True
+
+    def _warn_slow_source(self) -> None:
+        if not self._warned_slow_source:
+            self._warned_slow_source = True
+            logger.warning("The source delivers fewer than %d FPS: the missing poses are interpolated",
+                           self._seq_len)
