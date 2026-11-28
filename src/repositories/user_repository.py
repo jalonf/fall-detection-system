@@ -3,17 +3,27 @@
 import logging
 
 import bcrypt
+from peewee import fn
 
 from src.database.models.user import User
 
 logger = logging.getLogger(__name__)
 
 
+def normalize_email(email: str) -> str:
+    """The e-mail as it is stored and compared: without surrounding spaces and in lower case.
+
+    E-mail addresses are used case-insensitively, so `Ana@x.com` and `ana@x.com` are one account.
+    """
+    return email.strip().lower()
+
+
 class UserRepository:
     """Handles all database operations for the users."""
 
     def create_user(self, name, email, phone, password, role):
-        """Encrypts the password and saves the user in the DB."""
+        """Encrypts the password and saves the user in the DB (the e-mail in lower case)."""
+        email = normalize_email(email)
         try:
             logger.info("Attempting to create new user with email: %s", email)
             # Encrypt the password for security
@@ -34,9 +44,11 @@ class UserRepository:
             return None
 
     def get_user_by_email(self, email):
-        """Finds a user by their email. Returns None if not found."""
+        """Finds a user by their email, ignoring upper and lower case. Returns None if not found."""
+        email = normalize_email(email)
         logger.debug("Querying user by email: %s", email)
-        user = User.get_or_none(User.email == email)
+        # LOWER() on the column too, so accounts stored before e-mails were normalized are still found.
+        user = User.get_or_none(fn.LOWER(User.email) == email)
         if user is None:
             logger.debug("No user found with email: %s", email)
         return user
