@@ -72,7 +72,7 @@ def camera_profile(risk_level: str | None) -> tuple[str, str]:
         The resolution and frame rate ("1280 × 720 · 15 fps") and its tooltip.
     """
     level = (risk_level or "").strip().upper()
-    strategy = strategy_for(level or "LOW")
+    strategy = strategy_for(level)   # HIGH when the level is unknown, as the controller does
     spec = camera_spec(strategy)
     known = level in ("LOW", "MEDIUM", "HIGH")
     tip = (Monitor.CAMERA_SPEC_TIP if known else Monitor.CAMERA_SPEC_DEFAULT_TIP).format(level=risk_level_label(strategy.name))

@@ -13,5 +13,5 @@ class Patient(BaseModel):
     caregiver_id = ForeignKeyField(User, backref="patients", on_delete="CASCADE")
     name = CharField()
     medical_notes = TextField(null=True)
-    risk_level = CharField(default='LOW')
+    risk_level = CharField(default="HIGH")   # the strictest monitoring unless calculated
     created_at = DateTimeField(default=datetime.datetime.now)

@@ -85,8 +85,8 @@ class BaseMonitorController(QObject):
         self._start(camera_index, self._camera_strategy(), Messages.STARTING_CAMERA.format(index=camera_index))
 
     def _camera_strategy(self) -> MonitoringStrategy:
-        """The patient's risk level picks the camera settings and the model."""
-        return strategy_for(getattr(self.patient, "risk_level", None) or "LOW")
+        """The patient's risk level picks the camera settings and the model (HIGH if it is unknown)."""
+        return strategy_for(getattr(self.patient, "risk_level", None))
 
     @Slot()
     def stop_camera(self):

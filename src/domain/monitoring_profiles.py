@@ -57,7 +57,11 @@ _STRATEGIES: dict[str, type[MonitoringStrategy]] = {
 RISK_LEVELS = tuple(_STRATEGIES)   # ("LOW", "MEDIUM", "HIGH")
 
 
-def strategy_for(risk_level: str) -> MonitoringStrategy:
-    """Returns the monitoring strategy matching the risk level (defaults to LOW)."""
-    strategy_cls = _STRATEGIES.get(risk_level.upper(), LowRiskStrategy)
+def strategy_for(risk_level: str | None) -> MonitoringStrategy:
+    """Returns the monitoring strategy matching the risk level.
+
+    An unknown or missing level gets HIGH, the strictest monitoring, as when the risk level
+    cannot be calculated (`PatientsController`).
+    """
+    strategy_cls = _STRATEGIES.get((risk_level or "").upper(), HighRiskStrategy)
     return strategy_cls()

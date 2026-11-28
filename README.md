@@ -61,7 +61,8 @@ Each patient has a risk level, calculated when the caregiver adds them. The care
 questionnaire about the patient (`src/domain/questionnaire.py`: age, mobility, pain, conditions, medication...) and a
 Random Forest (`src/ai/risk_assessor.py`) turns the answers into LOW, MEDIUM or HIGH. The patient must be
 65 or older, the ages the model was trained on. If the model cannot be used, the patient is
-registered as HIGH, the strictest level. The level decides how the camera is
+registered as HIGH, the strictest level (an unknown level is also monitored as HIGH). The level
+decides how the camera is
 configured and which model is used (`src/domain/monitoring_profiles.py`):
 
 | Risk   | Camera | Model window | Model file |
