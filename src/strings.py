@@ -285,12 +285,15 @@ class Pose:
     SUBTITLE = "33 puntos"
     SKELETON = "ESQUELETO"
     NO_SIGNAL = "Sin señal"
-    INFERENCE = "Inferencia"
+    POSE_TIME = "Pose"
+    POSE_TIME_TIP = "Tiempo de MediaPipe y del desenfoque de la cara en cada frame"
+    MODEL_TIME = "Modelo"
+    MODEL_TIME_TIP = "Tiempo de la red GRU en su última ventana de un segundo"
     CONFIDENCE = "Confianza"
     HIP_HEIGHT = "Cadera"
     HIP_HEIGHT_TIP = "Posición vertical normalizada del centro de la cadera (0 = arriba, 1 = abajo)"
     TREND_WINDOW = "Últimos 30 s"
-    METRICS_EMPTY = "Inferencia, confianza y altura de la cadera aparecen aquí al monitorizar."
+    METRICS_EMPTY = "Tiempos de pose y modelo, confianza y altura de la cadera aparecen aquí al monitorizar."
 
 
 class Toasts:

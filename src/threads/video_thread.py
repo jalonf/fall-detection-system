@@ -201,7 +201,7 @@ class VideoThread(QThread):
         # 4. Drawing and telemetry, in red while the fall detection thread says the person is down.
         prediction = fall_detection_thread.latest
         is_fall = prediction is not None and prediction.is_fall
-        inference_ms = (time.perf_counter() - started) * 1000
+        pose_ms = (time.perf_counter() - started) * 1000
         confidence, centroid_y = 0.0, None
         skeleton_view = np.full(frame.shape, SKELETON_BACKGROUND, dtype=np.uint8)
 
@@ -228,7 +228,8 @@ class VideoThread(QThread):
 
         # 5. Leave the frame in the mailbox (replacing one the interface has not taken yet) and
         #    ring the bell only if it was empty, so at most one signal is ever queued.
-        telemetry = Telemetry(inference_ms=inference_ms, confidence=confidence, centroid_y=centroid_y)
+        telemetry = Telemetry(pose_ms=pose_ms, model_ms=prediction.model_ms if prediction else None,
+                              confidence=confidence, centroid_y=centroid_y)
         packet = FramePacket(to_qimage(frame), to_qimage(skeleton_view), telemetry)
         with self._frame_lock:
             notify = self._latest_frame is None

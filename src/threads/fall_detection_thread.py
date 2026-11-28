@@ -4,6 +4,7 @@ import collections
 import logging
 import queue
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -140,7 +141,9 @@ class FallDetectionThread(QThread):
 
             # 2. Run the model once, on the newest window.
             try:
+                started = time.perf_counter()
                 probability = predict(np.asarray(self._window, dtype=np.float32)[np.newaxis])
+                model_ms = (time.perf_counter() - started) * 1000
                 errors = 0
             except (ValueError, TypeError, tf.errors.OpError):
                 errors += 1
@@ -154,7 +157,7 @@ class FallDetectionThread(QThread):
             # 3. Hysteresis: a fall starts at FALL_ON and lasts until the probability drops below FALL_OFF.
             was_fall = self.latest is not None and self.latest.is_fall
             falling = is_fall(probability, was_fall)
-            self.latest = FallPrediction(is_fall=falling, probability=probability)
+            self.latest = FallPrediction(is_fall=falling, probability=probability, model_ms=model_ms)
             if falling and not was_fall:
                 self.fall_detected.emit(probability)     # Qt queues it to the controller
 

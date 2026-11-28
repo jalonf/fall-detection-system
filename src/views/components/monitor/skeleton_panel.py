@@ -280,7 +280,8 @@ class SkeletonPanel(Panel):
 
         self.view = SkeletonView()
         self.metrics = [
-            Metric("inference_ms", Pose.INFERENCE, "ms", lambda v: f"{v:.1f}", high=None),
+            Metric("pose_ms", Pose.POSE_TIME, "ms", lambda v: f"{v:.1f}", high=None, tooltip=Pose.POSE_TIME_TIP),
+            Metric("model_ms", Pose.MODEL_TIME, "ms", lambda v: f"{v:.1f}", high=None, tooltip=Pose.MODEL_TIME_TIP),
             Metric("confidence", Pose.CONFIDENCE, "%", lambda v: f"{round(v * 100)}", warn_below=0.5),
             Metric("centroid_y", Pose.HIP_HEIGHT, "", lambda v: f"{v:.3f}", inverted=True,
                    tooltip=Pose.HIP_HEIGHT_TIP),
