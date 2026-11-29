@@ -19,3 +19,10 @@ convention = "google"
 testpaths = ["tests"]
 pythonpath = ["."]                      # so the tests import the application as `src.…`
 addopts = "--import-mode=importlib -ra"
+markers = [
+    "models: loads the saved models (needs TensorFlow and scikit-learn; a few seconds)",
+]
+filterwarnings = [
+    # TensorFlow and Keras warn about their own dependencies; they are not the application's.
+    "ignore::DeprecationWarning:(tensorflow|keras|google|absl|flatbuffers).*",
+]
