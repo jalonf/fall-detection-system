@@ -10,3 +10,12 @@ ignore = [
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Small private helpers of the tests need no Args/Returns sections.
+"tests/**" = ["D417"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]                      # so the tests import the application as `src.…`
+addopts = "--import-mode=importlib -ra"
