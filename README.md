@@ -158,7 +158,7 @@ fall-detection-system/
 │   ├── fall_detection/     # GRU fall detectors (.keras)
 │   ├── pose/               # MediaPipe pose landmarker models (.task)
 │   └── risk_model/         # Patient risk-level model (Random Forest, .joblib)
-├── docs/                   # Evaluation plots of both models
+├── docs/                   # Evaluation plots of both models and the test plan (testing.md)
 ├── src/
 │   ├── main.py             # Entry point: main window, login and role-based navigation
 │   ├── create_admin.py     # Command that creates administrator (tester) accounts
@@ -180,7 +180,8 @@ fall-detection-system/
 │   └── risk_assessment/
 │       ├── build_risk_dataset_esde.py  # ESdE 2025 microdata → risk-assessment dataset (.csv)
 │       └── train_risk_model.py         # Trains and evaluates the Random Forest risk model
-└── requirements.txt        # Dependencies of the application and the training scripts
+├── tests/                  # Automated tests: unit, integration (in-memory SQLite), saved models, e-mail
+└── requirements.txt        # Dependencies of the application, the training scripts and the tests
 ```
 
 Created at runtime and ignored by Git: `app.db` (database) and `app.log` (log).
@@ -375,11 +376,13 @@ their sources. The trained models in `models/` were derived from them.
 
 ```bash
 pip install ruff
-ruff check src/ training/
+ruff check src/ training/ tests/
+pytest --cov
 ```
 
-GitHub Actions installs the dependencies and runs the linter on every push and pull request
-to `main` (`.github/workflows/ci.yml`).
+GitHub Actions installs the dependencies, runs the linter and then the test suite with its coverage
+report on every push and pull request to `main` (`.github/workflows/ci.yml`). What the tests cover,
+the coverage per layer and the manual system test plan are in [docs/testing.md](docs/testing.md).
 
 ### Docstrings
 

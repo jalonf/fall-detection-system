@@ -23,3 +23,7 @@ pandas==2.2.3
 # Training scripts only (training/)
 matplotlib==3.11.1
 tqdm==4.70.1
+
+# Tests only (tests/)
+pytest==9.1.1
+pytest-cov==7.0.0

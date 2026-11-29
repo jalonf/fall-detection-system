@@ -28,3 +28,10 @@ app.db*
 
 # Logs
 app.log
+
+# Test and coverage reports
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
