@@ -12,7 +12,6 @@ import logging
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -88,13 +87,15 @@ class Feature:
         source: ESdE variable(s) it is computed from.
         description: What is asked.
         coding: Meaning of the values.
+        fall_relation: Why it is related to falls.
+        build: Computes the column from the raw ESdE table.
     """
-    name: str                              # column of the CSV
-    source: str                            # ESdE variable(s) it is computed from
-    description: str                       # what is asked
-    coding: str                            # meaning of the values
-    fall_relation: str                     # why it is related to falls
-    build: Callable[[pd.DataFrame], pd.Series]   # computes the column from the raw ESdE table
+    name: str
+    source: str
+    description: str
+    coding: str
+    fall_relation: str
+    build: Callable[[pd.DataFrame], pd.Series]
 
 
 FEATURES = [
@@ -204,112 +205,65 @@ PREDICTOR_COLUMNS = [feature.name for feature in FEATURES]
 
 
 # --------------------------------------------------------------------------------------------------
-# The targets: what the model has to predict.
+# The targets: what the model has to predict. The ESdE has no question about falls, so they are
+# proxies; the model learns y_accident_home, the others are kept to compare with it.
 # --------------------------------------------------------------------------------------------------
 TARGETS = [
-    ("y_accident", "D1_2, D1_3",
-     "Accidente en casa o en tiempo libre en los últimos 12 meses (proxy de caída)", "0 no, 1 sí"),
     ("y_accident_home", "D1_2",
      "TARGET USADO: accidente en casa en los últimos 12 meses (el proxy más cercano a una caída en el hogar)",
      "0 no, 1 sí"),
-    ("y_injurious_accident", "D1_2, D1_3, D2",
-     "Accidente en casa o tiempo libre que requirió hospital o urgencias", "0 no, 1 sí"),
-    ("y_injury_sequelae", "C5b_33", "Lesión o defecto permanente causado por un accidente", "0 no, 1 sí"),
-    ("y_risk_score", "y_accident + y_injurious_accident + y_injury_sequelae",
-     "Puntuación compuesta: suma de las tres señales anteriores", "0-3"),
-    ("y_risk_level", "y_risk_score", "Nivel de riesgo: 0 bajo (puntuación 0), 1 medio (1), 2 alto (2 o más)",
-     "0 bajo, 1 medio, 2 alto"),
-    ("y_any_event", "y_risk_score", "Ha tenido algún evento (puntuación 1 o más)", "0 no, 1 sí"),
+    ("y_accident", "D1_2, D1_3",
+     "Accidente en casa o en tiempo libre en los últimos 12 meses", "0 no, 1 sí"),
+    ("y_any_event", "D1_2, D1_3, C5b_33",
+     "Accidente en casa o en tiempo libre, o lesión permanente causada por un accidente", "0 no, 1 sí"),
 ]
 TARGET_COLUMNS = [name for name, *_ in TARGETS]
 
 WEIGHT_COLUMN = "sample_weight"   # FACTORADULTO: how many people of the population each respondent represents
+DATASET_FILE = RISK_PROCESSED_DIR / "risk_dataset_esde2025.csv"
+DICTIONARY_FILE = RISK_PROCESSED_DIR / "risk_dataset_esde2025_dictionary.csv"
 
 
 def build_targets(df: pd.DataFrame) -> pd.DataFrame:
-    """The fall-related outcomes that the ESdE does contain (it has no direct fall question)."""
-    home, leisure = yes_no(df["D1_2"]), yes_no(df["D1_3"])
-    needed_care = df["D2"].isin([1, 2]).astype(float)   # D2: the accident needed hospital or emergency care
-
-    targets = pd.DataFrame(index=df.index)
-    targets["y_accident"] = any_of(home, leisure)
-    targets["y_accident_home"] = home
-    targets["y_injurious_accident"] = (targets["y_accident"] * needed_care).where(targets["y_accident"].notna())
-    targets["y_injury_sequelae"] = condition(df, 33)
-    targets["y_risk_score"] = targets["y_accident"] + targets["y_injurious_accident"] + targets["y_injury_sequelae"]
-    targets["y_risk_level"] = targets["y_risk_score"].map({0.0: 0.0, 1.0: 1.0, 2.0: 2.0, 3.0: 2.0})
-    targets["y_any_event"] = (targets["y_risk_score"] >= 1).astype(float).where(targets["y_risk_score"].notna())
-    return targets
+    """The fall-related outcomes that the ESdE does contain; NaN when an answer they need is unknown."""
+    home = yes_no(df["D1_2"])
+    accident = any_of(home, yes_no(df["D1_3"]))
+    sequelae = condition(df, 33)                     # permanent injury caused by an accident
+    any_event = ((accident + sequelae) >= 1).astype(float).where(accident.notna() & sequelae.notna())
+    return pd.DataFrame({"y_accident_home": home, "y_accident": accident, "y_any_event": any_event})
 
 
 # --------------------------------------------------------------------------------------------------
 # Dataset construction
 # --------------------------------------------------------------------------------------------------
-def load_adults(path: Path) -> pd.DataFrame:
-    """Reads the INE microdata (the zip or the extracted .tab) and keeps the people aged `MIN_AGE`+."""
-    if path.suffix.lower() == ".zip":
-        with zipfile.ZipFile(path) as archive:
-            member = next(name for name in archive.namelist() if name.endswith(TAB_FILE))
-            source = io.BytesIO(archive.read(member))
-    else:
-        source = path
-    everyone = pd.read_csv(source, sep="\t", encoding="latin-1", low_memory=False)
+def load_adults() -> pd.DataFrame:
+    """Reads the INE microdata from its zip and keeps the people aged `MIN_AGE`+."""
+    with zipfile.ZipFile(ESDE_ZIP) as archive:
+        member = next(name for name in archive.namelist() if name.endswith(TAB_FILE))
+        everyone = pd.read_csv(io.BytesIO(archive.read(member)), sep="	", encoding="latin-1", low_memory=False)
     adults = everyone[everyone["EDADa"] >= MIN_AGE].reset_index(drop=True)
     logger.info("Respondents: %d, aged %d or more: %d", len(everyone), MIN_AGE, len(adults))
     return adults
 
 
-def build_predictors(df: pd.DataFrame) -> pd.DataFrame:
-    """Computes every predictor column from the survey answers.
-
-    Args:
-        df: Survey rows (one per respondent).
-
-    Returns:
-        One column per feature of `FEATURES`.
-    """
-    return pd.DataFrame({feature.name: feature.build(df) for feature in FEATURES})
-
-
-def fill_missing(data: pd.DataFrame, how: str) -> pd.DataFrame:
-    """Handles the predictors that the person did not answer (NaN).
-
-    impute: replace with the median of the column (keeps binary and ordinal columns on valid values);
-    drop:   remove the rows that have any missing predictor;
-    keep:   leave the NaN (for models that accept them).
-    """
-    incomplete = data[PREDICTOR_COLUMNS].isna().any(axis=1)
-    logger.info("Rows with some missing predictor: %d (%.1f%%)", incomplete.sum(), 100 * incomplete.mean())
-    for column, count in data[PREDICTOR_COLUMNS].isna().sum().sort_values(ascending=False).head(5).items():
-        logger.info("  most missing: %-24s %d", column, count)
-
-    if how == "drop":
-        data = data[~incomplete].copy()
-    elif how == "impute":
-        data[PREDICTOR_COLUMNS] = data[PREDICTOR_COLUMNS].fillna(data[PREDICTOR_COLUMNS].median())
-    return data
-
-
-def build_dataset(adults: pd.DataFrame, missing: str) -> pd.DataFrame:
+def build_dataset(adults: pd.DataFrame) -> pd.DataFrame:
     """Builds the final dataset: id, predictors, targets and survey weight.
 
-    Args:
-        adults: Respondents aged 65+.
-        missing: How missing answers are filled (see `fill_missing`).
-
-    Returns:
-        The dataset written to the CSV.
+    Rows without a known target are dropped; unanswered predictors take the median of their
+    column, which keeps binary and ordinal columns on valid values.
     """
-    data = pd.concat([build_predictors(adults), build_targets(adults)], axis=1)
+    predictors = pd.DataFrame({feature.name: feature.build(adults) for feature in FEATURES})
+    data = pd.concat([predictors, build_targets(adults)], axis=1)
     data.insert(0, "person_id", np.arange(1, len(data) + 1))   # position among the respondents aged 65+
     data[WEIGHT_COLUMN] = adults["FACTORADULTO"].astype(float).round(3)
+    data = data[data[TARGET_COLUMNS].notna().all(axis=1)].copy()
 
-    data = data[data[TARGET_COLUMNS].notna().all(axis=1)]       # a row without a known target is useless
-    data = fill_missing(data, missing)
+    missing = data[PREDICTOR_COLUMNS].isna()
+    logger.info("Rows with some missing predictor: %d (%.1f%%)", missing.any(axis=1).sum(), 100 * missing.any(axis=1).mean())
+    data[PREDICTOR_COLUMNS] = data[PREDICTOR_COLUMNS].fillna(data[PREDICTOR_COLUMNS].median())
 
-    if missing != "keep":   # no NaN left: store the values as whole numbers
-        values = PREDICTOR_COLUMNS + TARGET_COLUMNS
-        data[values] = data[values].astype(int)
+    values = PREDICTOR_COLUMNS + TARGET_COLUMNS
+    data[values] = data[values].astype(int)          # no NaN left: store whole numbers
     return data
 
 
@@ -323,36 +277,21 @@ def build_dictionary() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["column", "role", "esde_variable", "description", "coding", "fall_relation"])
 
 
-def process_dataset(dataset_root: str, output_dir: str, missing: str = "impute") -> None:
+def main() -> None:
     """Reads the ESdE microdata and writes the risk dataset and its dictionary as CSV files."""
-    dataset_path = Path(dataset_root)
-    out_path = Path(output_dir)
-    out_path.mkdir(parents=True, exist_ok=True)
-
-    if not dataset_path.exists():
-        logger.error("Dataset path '%s' not found. Download ESdEadulto_2025.zip from the INE and place it there.", dataset_root)
+    if not ESDE_ZIP.exists():
+        logger.error("'%s' not found. Download ESdEadulto_2025.zip from the INE and place it there.", ESDE_ZIP)
         return
 
-    dataset = build_dataset(load_adults(dataset_path), missing)
+    dataset = build_dataset(load_adults())
+    RISK_PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    dataset.to_csv(DATASET_FILE, index=False)
+    build_dictionary().to_csv(DICTIONARY_FILE, index=False, encoding="utf-8-sig")   # BOM so Excel reads the accents
 
-    data_path = out_path / "risk_dataset_esde2025.csv"
-    dictionary_path = out_path / "risk_dataset_esde2025_dictionary.csv"
-    dataset.to_csv(data_path, index=False)
-    build_dictionary().to_csv(dictionary_path, index=False, encoding="utf-8-sig")   # BOM so Excel reads the accents
-
-    logger.info("Saved %d samples to '%s'.", len(dataset), data_path)
-    logger.info("Saved the column dictionary to '%s'.", dictionary_path)
+    logger.info("Saved %d people to '%s' and the column dictionary to '%s'.", len(dataset), DATASET_FILE, DICTIONARY_FILE)
     for target in TARGET_COLUMNS:
-        logger.info("Target %-22s %s", target, dataset[target].value_counts().sort_index().to_dict())
+        logger.info("Target %-16s %s", target, dataset[target].value_counts().sort_index().to_dict())
 
 
 if __name__ == "__main__":
-    DATASET_ROOT = str(ESDE_ZIP)
-    OUTPUT_DIR = str(RISK_PROCESSED_DIR)
-
-    logger.info("Starting Risk Dataset Preprocessing")
-
-    # Unanswered predictors: "impute" (median), "drop" (remove the rows) or "keep" (leave NaN)
-    process_dataset(dataset_root=DATASET_ROOT, output_dir=OUTPUT_DIR, missing="impute")
-
-    logger.info("Preprocessing Completed")
+    main()

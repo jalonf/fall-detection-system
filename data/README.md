@@ -58,10 +58,11 @@ every variable and its codes.
 
 `python -m training.risk_assessment.build_risk_dataset_esde` turns it into
 `processed/risk_dataset_esde2025.csv`: 6,396 people aged 65+ (those whose targets are known), the 28
-predictors that the application asks about the patient, 7 targets and the survey weight
+predictors that the application asks about the patient, 3 targets and the survey weight
 (`sample_weight`). Unanswered predictors take the median of their column.
 
 The ESdE has **no question about falls**, so the targets are proxies based on accidents in the last
 12 months. The model learns `y_accident_home`, an accident at home (442 people, 6.9 %), the closest
-to a fall at home; the other targets are kept to compare with it (see the main README).
+to a fall at home; the other two (`y_accident`: an accident at home or during leisure time, and
+`y_any_event`: that or a permanent injury from an accident) are kept to compare with it (see the main README).
 `risk_dataset_esde2025_dictionary.csv` explains every column.
