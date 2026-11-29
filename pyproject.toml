@@ -26,3 +26,14 @@ filterwarnings = [
     # TensorFlow and Keras warn about their own dependencies; they are not the application's.
     "ignore::DeprecationWarning:(tensorflow|keras|google|absl|flatbuffers).*",
 ]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+# The presentation layer (Qt screens and widgets, screen flow and entry point) needs a screen and a
+# person looking at it: it is checked by the manual system tests (docs/testing.md), not measured here.
+omit = ["src/views/*", "src/navigation/*", "src/main.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
