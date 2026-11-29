@@ -87,8 +87,8 @@ They are evaluated **by subject**: the people recorded are split into 5 groups a
 predicted by a model trained without any of their videos, so the results measure how the models
 work with people they have never seen. Each test video is also replayed one pose at a time with the
 application's hysteresis, which gives the share of falls that raise an alarm and of normal
-activities that raise a false one. The report (`evaluation.json`), the confusion matrices and the
-training curves are in `docs/high_risk_30fps/` and `docs/low_risk_15fps/`.
+activities that raise a false one. The training script logs these results, and the confusion
+matrices are in `docs/high_risk_30fps/` and `docs/low_risk_15fps/`.
 
 Results by subject (mean ± standard deviation over the 5 groups; 29 subjects, 2,013 videos):
 
@@ -272,13 +272,13 @@ The trained models are already in `models/fall_detection/`. To train them again:
 1. Download `VideoDataset.zip` from the [Video-Based Fall Detection Dataset](https://doi.org/10.6084/m9.figshare.28596332)
    (see [Datasets](#datasets)) and place its videos (`.mp4`) in `data/fall_detection/raw/VideoDataset/ADL/`
    (normal activities) and `data/fall_detection/raw/VideoDataset/Fall/` (falls). Subfolders are allowed.
-2. Extract the pose sequences for both modes (written to `data/fall_detection/processed/`, with
-   the subject and video of every window):
+2. Extract the pose sequences (MediaPipe runs once per video and both modes are written to
+   `data/fall_detection/processed/`, with the subject and video of every window):
    ```bash
    python -m training.fall_detection.build_fall_dataset
    ```
-3. Evaluate both models by subject and train them (written to `models/fall_detection/`, report and
-   plots to `docs/`); `--evaluate-only` runs the evaluation and keeps the saved models:
+3. Evaluate both models by subject and train them (written to `models/fall_detection/`, plots
+   to `docs/`); `--evaluate-only` runs the evaluation and keeps the saved models:
    ```bash
    python -m training.fall_detection.train_fall_model
    ```
