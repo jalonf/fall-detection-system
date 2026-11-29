@@ -1,4 +1,4 @@
-"""Unit tests of the e-mail normalisation (`normalize_email` in `src/repositories/user_repository.py`)."""
+"""Unit tests of the e-mail normalisation."""
 
 import pytest
 

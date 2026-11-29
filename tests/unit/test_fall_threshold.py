@@ -1,4 +1,4 @@
-"""Unit tests of the fall decision with hysteresis (`is_fall` in `src/ai/fall_model.py`)."""
+"""Unit tests of the fall decision with hysteresis."""
 
 import pytest
 

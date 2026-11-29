@@ -1,4 +1,4 @@
-"""Tests of the fall-alert e-mail (`src/notifications/`), with the SMTP server mocked.
+"""Tests of the fall-alert e-mail, with the SMTP server mocked.
 
 No test connects to Gmail: `smtplib.SMTP_SSL` is replaced by a mock in every test.
 """

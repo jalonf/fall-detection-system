@@ -1,4 +1,4 @@
-"""Tests of the saved Random Forest risk model (`RiskAssessor` in `src/ai/risk_assessor.py`)."""
+"""Tests of the saved Random Forest risk model."""
 
 import joblib
 import pytest

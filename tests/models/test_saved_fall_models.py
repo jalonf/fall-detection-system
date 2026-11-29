@@ -1,4 +1,4 @@
-"""Tests of the saved GRU fall models (`load_fall_model` in `src/ai/fall_model.py`).
+"""Tests of the saved GRU fall models.
 
 They load the real `.keras` files of the repository, so they need TensorFlow and take a few seconds.
 """

@@ -1,4 +1,4 @@
-"""Unit tests of the monitoring strategies (`src/domain/monitoring_profiles.py`)."""
+"""Unit tests of the monitoring strategies."""
 
 from pathlib import Path
 
