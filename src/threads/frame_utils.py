@@ -35,6 +35,8 @@ WHITE = (255, 255, 255)
 
 MIN_VISIBILITY = 0.3   # landmarks less visible than this are ignored when measuring the person
 FACE_LANDMARKS = 11    # MediaPipe landmarks 0-10: nose, eyes, ears and mouth
+FACE_BLUR_PX = 8       # the face is shrunk to this many pixels across before being enlarged back
+MIN_FACE_PX = 8        # faces smaller than this (far away) are not worth blurring
 
 
 def person_bounds(landmarks, width: int, height: int, margin: int = 0):
@@ -64,12 +66,16 @@ def censor_face(frame, landmarks) -> None:
     margin_y = int((max(ys) - min(ys)) * 0.5)
     x1, x2 = max(0, min(xs) - margin_x), min(width, max(xs) + margin_x)
     y1, y2 = max(0, min(ys) - int(margin_y * 1.5)), min(height, max(ys) + margin_y)
-    if x2 <= x1 or y2 <= y1:
+    face_w, face_h = x2 - x1, y2 - y1
+    if min(face_w, face_h) < MIN_FACE_PX:
         return
 
-    kernel = (min(x2 - x1, y2 - y1) // 2) | 1   # GaussianBlur needs an odd kernel size
-    if kernel > 3:
-        frame[y1:y2, x1:x2] = cv2.GaussianBlur(frame[y1:y2, x1:x2], (kernel, kernel), 50)
+    # Shrunk to a few pixels (averaging them) and enlarged back: as unrecognizable as a large
+    # Gaussian blur, but its cost does not grow with the face (a close face took over 100 ms).
+    scale = FACE_BLUR_PX / max(face_w, face_h)
+    tiny = cv2.resize(frame[y1:y2, x1:x2], (max(1, round(face_w * scale)), max(1, round(face_h * scale))),
+                      interpolation=cv2.INTER_AREA)
+    frame[y1:y2, x1:x2] = cv2.resize(tiny, (face_w, face_h), interpolation=cv2.INTER_LINEAR)
 
 
 def draw_person_box(frame, box, is_fall: bool) -> None:
