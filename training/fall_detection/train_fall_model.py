@@ -2,7 +2,7 @@
 
 The evaluation is by subject: the people recorded are split into 5 groups (StratifiedGroupKFold)
 and each group is predicted by a model trained without any of its videos, so no window of a test
-person (nor the window of the same video that overlaps it by half) is ever seen in training. Two
+person (nor the window of the same video that overlaps it) is ever seen in training. Two
 kinds of results are logged, as the mean and standard deviation over the 5 groups:
 
 - Windows: accuracy, precision, recall, F1 (threshold 0.5) and ROC AUC of every one-second window.
@@ -115,9 +115,10 @@ def count_alarms(probabilities: np.ndarray) -> int:
 def video_alarms(model: tf.keras.Model, X: np.ndarray, videos: np.ndarray, seq_len: int) -> dict[int, int]:
     """Replays every video one pose at a time, as the application does, and counts its alarms.
 
-    The pose sequence of each video is rebuilt from its windows, which overlap by half.
+    The pose sequence of each video is rebuilt from its windows, which start every half second (the
+    step of `build_fall_dataset.window_step`) and are stored in time order.
     """
-    step = seq_len // 2
+    step = (seq_len + 1) // 2
     sequences: dict[int, np.ndarray] = {}
     for window, video in zip(X, videos.tolist()):
         known = sequences.get(video)

@@ -1,11 +1,13 @@
 """Builds the fall-detection dataset: videos to pose sequences.
 
 Every video of `data/fall_detection/raw/VideoDataset/` (ADL = normal activity, Fall = fall) goes
-through MediaPipe once; its poses (33 x 3 values per frame, as the application extracts them) are
-then subsampled to 15 and 30 FPS and cut into one-second windows that overlap by half. The arrays
-are written to `data/fall_detection/processed/`, one folder per model: the windows (X_data), their
-labels (y_data), and the subject (subject_data, from the SBJ_xx folder) and video (video_data)
-each one comes from, so the evaluation can keep a person's videos out of training.
+through MediaPipe once, with a new extractor per video, as when the application starts the camera;
+its poses (33 x 3 values per frame, as the application extracts them) are then subsampled to 15 and
+30 FPS and cut into one-second windows every half second, from the end of the video back (the
+beginning, before the action, is what is left out). The arrays are written to
+`data/fall_detection/processed/`, one folder per model: the windows (X_data), their labels (y_data),
+and the subject (subject_data, from the SBJ_xx folder) and video (video_data) each one comes from,
+so the evaluation can keep a person's videos out of training.
 
     python -m training.fall_detection.build_fall_dataset
 """
@@ -30,6 +32,7 @@ from src.paths import FALL_PROCESSED_DIR, FALL_VIDEOS_DIR
 
 logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
+logging.getLogger("src.ai.extractor").setLevel(logging.WARNING)   # no start/stop lines for every video
 
 LABELS = {"ADL": 0, "Fall": 1}                           # folder of the videos -> label
 MODES = {"high_risk_30fps": 30, "low_risk_15fps": 15}    # output folder -> frame rate (= window length)
@@ -45,15 +48,18 @@ def subject_of(video_file: Path) -> int:
     return int(match.group(1))
 
 
-def video_poses(extractor: MediaPipeExtractor, video_file: Path) -> tuple[np.ndarray, float]:
+def video_poses(video_file: Path) -> tuple[np.ndarray, float]:
     """The pose of every frame of a video, and its frame rate.
 
-    A frame without a person repeats the last pose, as the application does. Frames before the first
-    person get zeros; the application skips them instead and starts its window with the first person.
+    Each video gets a new extractor: MediaPipe's VIDEO mode looks for the person where they were in
+    the previous frame, and a shared one would look where the previous video ended. As in the
+    application, frames before the first person are skipped and a later frame without a person
+    repeats the last pose.
     """
+    extractor = MediaPipeExtractor()
     cap = cv2.VideoCapture(str(video_file))
     fps = cap.get(cv2.CAP_PROP_FPS)
-    poses, last = [], np.zeros(POSE_VALUES, dtype=np.float32)
+    poses, last = [], None
     try:
         while True:
             ok, frame = cap.read()
@@ -62,17 +68,29 @@ def video_poses(extractor: MediaPipeExtractor, video_file: Path) -> tuple[np.nda
             skeleton = extractor.extract_pose(frame_bgr=frame)
             if skeleton is not None:
                 last = skeleton.pose.flatten()
-            poses.append(last)
+            if last is not None:
+                poses.append(last)
     finally:
         cap.release()
+        extractor.release()
     return np.array(poses, dtype=np.float32).reshape(-1, POSE_VALUES), fps if fps > 1 else DEFAULT_FPS
 
 
+def window_step(target_fps: int) -> int:
+    """Frames between the starts of two windows: half a second (15 at 30 FPS, 8 at 15 FPS)."""
+    return (target_fps + 1) // 2
+
+
 def windows(poses: np.ndarray, video_fps: float, target_fps: int) -> list[np.ndarray]:
-    """One-second windows of the poses at `target_fps` (every n-th frame), overlapping by half."""
-    frames = poses[::max(1, round(video_fps / target_fps))]
-    step = target_fps // 2
-    return [frames[start:start + target_fps] for start in range(0, len(frames) - target_fps + 1, step)]
+    """One-second windows of the poses at `target_fps`, in time order.
+
+    Every n-th frame is kept counting back from the last one, and the windows are taken from the end
+    of the video back, every half second: what does not fill a window is the beginning.
+    """
+    every = max(1, round(video_fps / target_fps))
+    frames = poses[(len(poses) - 1) % every::every] if len(poses) else poses
+    starts = range(len(frames) - target_fps, -1, -window_step(target_fps))
+    return [frames[start:start + target_fps] for start in reversed(starts)]
 
 
 def main() -> None:
@@ -83,19 +101,15 @@ def main() -> None:
         return
 
     data = {mode: {"X": [], "y": [], "subject": [], "video": []} for mode in MODES}
-    extractor = MediaPipeExtractor()
-    try:
-        for index, (path, label) in enumerate(tqdm(videos, desc="Extracting poses", unit="vid", ncols=90)):
-            poses, fps = video_poses(extractor, path)
-            for mode, target_fps in MODES.items():
-                for window in windows(poses, fps, target_fps):
-                    arrays = data[mode]
-                    arrays["X"].append(window)
-                    arrays["y"].append(label)
-                    arrays["subject"].append(subject_of(path))
-                    arrays["video"].append(index)
-    finally:
-        extractor.release()
+    for index, (path, label) in enumerate(tqdm(videos, desc="Extracting poses", unit="vid", ncols=90)):
+        poses, fps = video_poses(path)
+        for mode, target_fps in MODES.items():
+            for window in windows(poses, fps, target_fps):
+                arrays = data[mode]
+                arrays["X"].append(window)
+                arrays["y"].append(label)
+                arrays["subject"].append(subject_of(path))
+                arrays["video"].append(index)
 
     dtypes = {"X": np.float32, "y": np.float32, "subject": np.int32, "video": np.int32}
     for mode, arrays in data.items():
