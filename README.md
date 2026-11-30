@@ -19,7 +19,7 @@ Developed as a **Bachelor's Thesis (Trabajo de Fin de Grado, TFG)**.
 * **Fall alerts:** the event is stored in the database and an e-mail with a capture of the fall
   is sent through Gmail (SMTP). The capture only lives in memory: it is never written to disk.
 * **User accounts** (login and sign-up) and **patient management**: each caregiver adds, lists and
-  deletes the people they look after (Patients tab) and picks which one to monitor (Live view tab).
+  deletes the people they look after ("Pacientes" tab) and picks which one to monitor ("En directo" tab).
 * **Administrator (tester) view**: no patient and a **test mode** in which falls are shown and logged
   but never stored or e-mailed. The tester picks the camera's test profile (the settings and model of a
   risk level), analyses uploaded video files and sees an extra skeleton panel and live telemetry
@@ -90,7 +90,8 @@ application's hysteresis, which gives the share of falls that raise an alarm and
 activities that raise a false one. The training script logs these results, and the confusion
 matrices are in `docs/high_risk_30fps/` and `docs/low_risk_15fps/`.
 
-Results by subject (mean ± standard deviation over the 5 groups; 29 subjects, 2,013 videos):
+Results by subject (mean ± standard deviation over the 5 groups; 29 subjects, 2,013 videos: the
+2,014 of the dataset except one shorter than one second, which gives no window):
 
 | | 30 FPS model | 15 FPS model |
 |---|---|---|
@@ -112,10 +113,10 @@ The application follows **Model-View-Controller** on top of PySide6 (Qt):
 * **Views** (`src/views/`): the login / sign-up screen (`AuthView`) and one dashboard per role
   (`dashboard_view.py`). A dashboard is a shell: the top bar (the application's mark, the tabs, the
   date and the account menu) over sibling pages that do not know about each other. The caregiver's
-  (`CaregiverDashboardView`) has a Live view page (`MonitorView`) and a Patients page
-  (`PatientsPage`), and applies the rules that link them (the patient list fills the monitoring
-  selector, Patients is locked while monitoring runs); the administrator's (`AdminDashboardView`) has
-  only its monitoring page (`AdminView`), titled "Detection testing". Sign-in and sign-up are single
+  (`CaregiverDashboardView`) has a live monitoring page ("En directo", `MonitorView`) and a patients
+  page ("Pacientes", `PatientsPage`), and applies the rules that link them (the patient list fills the
+  monitoring selector, "Pacientes" is locked while monitoring runs); the administrator's
+  (`AdminDashboardView`) has only its monitoring page (`AdminView`), titled "Pruebas de detección". Sign-in and sign-up are single
   pages built the same way; the new patient form is one page of section cards generated from the
   questionnaire (`src/domain/questionnaire.py`), with a fixed bar that shows how much is answered.
   Every colour, size and animation timing comes from the design tokens in `src/views/theme.py`.
@@ -129,8 +130,9 @@ The application follows **Model-View-Controller** on top of PySide6 (Qt):
   patients.
   `BaseMonitorController` creates, connects and stops the three threads of each monitoring, shows
   what they report and hands each fall to the alert thread; `MonitorController` and
-  `AdminController` extend it. `MonitorController` monitors the patient chosen in the view and owns
-  the `PatientsController`.
+  `AdminController` extend it. `MonitorController` monitors the patient chosen in the view; the
+  patients themselves are managed by `PatientsController` (both are built by `AppCoordinator`, one
+  per page of the caregiver's dashboard).
   `AdminController` only accepts administrators and runs everything in test mode (no alert
   thread, so nothing is stored or sent).
 * **Threads** (`src/threads/`): the three threads that do the heavy work. `VideoThread` reads the
@@ -160,11 +162,11 @@ fall-detection-system/
 │   └── risk_model/         # Patient risk-level model (Random Forest, .joblib)
 ├── docs/                   # Evaluation plots of both models and the test plan (testing.md)
 ├── src/
-│   ├── main.py             # Entry point: main window, login and role-based navigation
+│   ├── main.py             # Entry point: logging, theme, database and the main window
 │   ├── create_admin.py     # Command that creates administrator (tester) accounts
 │   ├── paths.py            # Locations of the models, datasets and database (built from the project root)
 │   ├── ai/                 # MediaPipe pose extractor, GRU fall model and risk-level assessor
-│   ├── controllers/        # Auth and monitoring controllers
+│   ├── controllers/        # Sign-in / sign-up, patients and monitoring (caregiver and administrator)
 │   ├── database/           # SQLite connection and Peewee models
 │   ├── domain/             # Domain rules: roles, password policy, questionnaire, monitoring strategies
 │   ├── dtos/               # Data transfer objects between layers (immutable dataclasses)
@@ -242,15 +244,16 @@ python -m src.main
 ```
 
 The database is created on the first run. Sign up (the caregiver's account), add a patient in the
-**Patients** tab answering the health questionnaire (it sets the patient's risk level), choose them in
-the **Live view** tab and press **Start monitoring**. Monitoring stays locked until there is at least
-one patient. The role decides the screen:
+**Pacientes** tab answering the health questionnaire (it sets the patient's risk level), choose them in
+the **En directo** tab and press **Iniciar**. Monitoring stays locked until there is at least
+one patient. The role decides the screen (the interface is in Spanish; the role is stored in the
+database with the name in brackets):
 
 | Role | How the account is created | Screen |
 |------|----------------------------|--------|
-| Family / Caregiver | Sign-up form | Live view and Patients tabs (any number of patients) |
-| Medical Staff | Sign-up form | Live view and Patients tabs (any number of patients) |
-| Administrator | `python -m src.create_admin` | Test mode: test profiles, video upload, skeleton panel and telemetry |
+| Familiar / Cuidador (`Family / Caregiver`) | Sign-up form | "En directo" and "Pacientes" tabs (any number of patients) |
+| Personal sanitario (`Medical Staff`) | Sign-up form | "En directo" and "Pacientes" tabs (any number of patients) |
+| Administrador (`Administrator`) | `python -m src.create_admin` | Test mode: test profiles, video upload, skeleton panel and telemetry |
 
 #### Creating an administrator
 
@@ -350,9 +353,9 @@ their sources. The trained models in `models/` were derived from them.
 > Ursul, Ivan (2025). *Video-Based Fall Detection Dataset with 2017 Activities from 29 Subjects*.
 > figshare. Dataset. https://doi.org/10.6084/m9.figshare.28596332.v2
 
-* **Content:** video recordings of 29 subjects: 999 falls (to the left, right, front and back, while
-  trying to sit down, from a height...) and 1,017 activities of daily living (walking, running,
-  getting up from the floor...).
+* **Content:** 2,014 video recordings of 29 subjects (the title counts 2,017): 997 falls (to the
+  left, right, front and back, while trying to sit down, from a height...) and 1,017 activities of
+  daily living (walking, running, getting up from the floor...).
 * **Licence:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 * **Changes made:** the videos were not modified or redistributed. They were subsampled to 15 and
   30 FPS and converted into one-second windows of MediaPipe 3D poses to train the GRU fall models

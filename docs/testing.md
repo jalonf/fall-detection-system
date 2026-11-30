@@ -15,7 +15,7 @@ The system is checked at two levels:
 
 ```bash
 pip install -r requirements.txt          # pytest and pytest-cov are included
-pytest                                   # the whole suite (~15 s; the first run imports TensorFlow)
+pytest                                   # the whole suite (the saved-model tests import TensorFlow: the slowest part)
 pytest -m "not models"                   # without the saved-model tests (no TensorFlow import, ~1 s)
 pytest --cov --cov-report=html           # with the coverage report in htmlcov/index.html
 ```
@@ -97,7 +97,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| CAM-01 | Choose a patient and "Cámara 0", press "Iniciar". | Log "Iniciando la cámara 0..." then "Vídeo conectado"; live video with the skeleton drawn and the face pixelated; status "En directo". | |
+| CAM-01 | Choose a patient and "Cámara 0", press "Iniciar". | Log "Iniciando la cámara 0..." then "Vídeo conectado"; live video with the skeleton drawn and the face blurred; status "En directo". | |
 | CAM-02 | Press "Detener". | Log "Vídeo desconectado"; status "Detenido"; the video area is cleared. | |
 | CAM-03 | Choose a camera index with no camera ("Cámara 2") and start. | Log "No se pudo abrir la cámara 2"; status "Error de la fuente"; the interface stays responsive. | |
 | CAM-04 | Unplug the webcam while monitoring. | The camera-lost message is shown and the monitoring stops cleanly. | |
@@ -119,7 +119,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| MAIL-01 | With `GMAIL_USER` / `GMAIL_APP_PASSWORD` set, monitor a patient and simulate a fall. | Log "Enviando el correo de aviso..." then "Correo de aviso enviado"; the caregiver receives "Vigía: alerta de caída - <patient>" with the time, confidence, notes and `caida.jpg` attached, the face pixelated. | |
+| MAIL-01 | With `GMAIL_USER` / `GMAIL_APP_PASSWORD` set, monitor a patient and simulate a fall. | Log "Enviando el correo de aviso..." then "Correo de aviso enviado"; the caregiver receives "Vigía: alerta de caída - <patient>" with the time, confidence, notes and `caida.jpg` attached, the face blurred. | |
 | MAIL-02 | Simulate a second fall less than a minute later. | Log "Caída guardada; sin correo (ya se envió uno hace menos de un minuto)"; no second e-mail. | |
 | MAIL-03 | Stop and open the Patients page. | The patient shows 2 falls and the time of the latest. | |
 | MAIL-04 | Set a wrong `GMAIL_APP_PASSWORD`, restart and simulate a fall. | Log "No se pudo enviar el correo de aviso"; the fall is still stored; the next fall tries to send again. | |

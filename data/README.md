@@ -64,7 +64,7 @@ predictors that the application asks about the patient, 3 targets and the survey
 The ESdE has **no question about falls**, so the targets are proxies based on accidents in the last
 12 months. The model learns `y_accident_home`, an accident at home (442 people, 6.9 %), the closest
 to a fall at home; the other two (`y_accident`: an accident at home or during leisure time, and
-`y_any_event`: that or a permanent injury from an accident) are kept to compare with it. The 28
+`y_any_event`: that or a permanent injury from an accident) are other proxies the survey allows. The 28
 predictors were chosen with three criteria: a known fall risk factor, answerable by the caregiver
 without clinical tests, and not a consequence of the accident (see the main README).
 `risk_dataset_esde2025_dictionary.csv` explains every column.

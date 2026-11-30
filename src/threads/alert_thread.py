@@ -25,8 +25,9 @@ class AlertThread(QObject):
     """Alert thread: stores each fall and sends the alert e-mail, without blocking the video or the window.
 
     It is the third of the three threads of a monitoring session: the controller creates it when
-    monitoring starts (together with the `VideoThread`), hands it each fall the `VideoThread`
-    reports, and closes it when monitoring stops ("Stop", the end of a video file, signing out).
+    monitoring starts (together with the `VideoThread`), hands it each fall the
+    `FallDetectionThread` reports, and closes it when monitoring stops ("Stop", the end of a video
+    file, signing out).
 
     The object is created and called in the GUI thread: `handle` returns at once and the work
     runs in the alert thread itself, a single thread named `alert-thread` (a one-thread

@@ -211,7 +211,7 @@ PREDICTOR_COLUMNS = [feature.name for feature in FEATURES]
 
 # --------------------------------------------------------------------------------------------------
 # The targets: what the model has to predict. The ESdE has no question about falls, so they are
-# proxies; the model learns y_accident_home, the others are kept to compare with it.
+# proxies; the model learns y_accident_home, the others are other proxies the survey allows.
 # --------------------------------------------------------------------------------------------------
 TARGETS = [
     ("y_accident_home", "D1_2",
