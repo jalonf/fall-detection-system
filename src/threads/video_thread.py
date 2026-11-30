@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 
-from src.ai.extractor import MediaPipeExtractor
+from src.ai.extractor import LEFT_HIP, RIGHT_HIP, MediaPipeExtractor
 from src.ai.fall_model import FallModelError
 from src.domain.monitoring_profiles import (
     HighRiskStrategy,
@@ -18,6 +18,7 @@ from src.domain.monitoring_profiles import (
 )
 from src.dtos.frame_packet import FramePacket
 from src.dtos.telemetry import Telemetry
+from src.palette import Colors
 from src.strings import Messages
 from src.threads.fall_detection_thread import FallDetectionThread
 from src.threads.frame_utils import (
@@ -29,7 +30,6 @@ from src.threads.frame_utils import (
     person_bounds,
     to_qimage,
 )
-from src.views.theme import Colors
 
 logger = logging.getLogger(__name__)
 
@@ -60,15 +60,17 @@ def strategy_for_file(path: str) -> MonitoringStrategy:
 class VideoThread(QThread):
     """Video thread: reads each frame, extracts the pose, blurs the face and draws.
 
-    It is the first of the three threads of a monitoring session, all created, connected and
-    stopped by the controller, none of which ever waits for another while working:
+    It is the first of the threads of a monitoring session (three, or two in test mode), all
+    created, connected and stopped by the controller, none of which ever waits for another while
+    working:
 
     1. **VideoThread** (this one): reads each frame, extracts the pose, blurs the face, draws,
        hands the frame to the interface and the pose to the fall detection thread;
     2. **FallDetectionThread**: builds the one-second window, runs the GRU and emits
        `fall_detected` when a fall starts. This thread only feeds it poses (`push`) and reads its
        state (`latest`, to draw in red, and `failed`);
-    3. **AlertThread**: stores the fall and e-mails it. This thread never touches it.
+    3. **AlertThread** (not in test mode): stores the fall and e-mails it. This thread never
+       touches it.
 
     The source is a camera or a video file, and only two things differ between them (see `run`):
 
@@ -222,8 +224,8 @@ class VideoThread(QThread):
                 skeleton_view = skeleton_view[y1:y2, x1:x2]
 
             confidence = sum(lm.visibility for lm in landmarks) / len(landmarks)
-            hips = landmarks[23:25]   # left and right hip
-            if len(hips) == 2 and all(hip.visibility > 0.5 for hip in hips):
+            hips = (landmarks[LEFT_HIP], landmarks[RIGHT_HIP])
+            if all(hip.visibility > 0.5 for hip in hips):
                 centroid_y = (hips[0].y + hips[1].y) / 2
 
         # 5. Leave the frame in the mailbox (replacing one the interface has not taken yet) and

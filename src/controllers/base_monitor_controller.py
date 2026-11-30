@@ -2,7 +2,7 @@
 
 import logging
 
-from PySide6.QtCore import QObject, Slot
+from PySide6.QtCore import QObject, Signal, Slot
 from PySide6.QtGui import QImage
 
 from src.database.models.patient import Patient
@@ -19,12 +19,12 @@ logger = logging.getLogger(__name__)
 class BaseMonitorController(QObject):
     """Creates, connects and stops the threads of each monitoring, and shows what they report.
 
-    Every monitoring ("Start" → "Stop", or the end of a video file) has three threads, all owned
-    by this controller, so none of them creates or stops another:
+    Every monitoring ("Start" → "Stop", or the end of a video file) has three threads, or two in
+    test mode, all owned by this controller, so none of them creates or stops another:
 
     * `VideoThread`: reads the camera or the video file and processes each frame;
     * `FallDetectionThread`: receives the poses from the video thread and emits `fall_detected`;
-    * `AlertThread`: stores each fall and e-mails it (not in test mode).
+    * `AlertThread`: stores each fall and e-mails it (not in test mode, which has no alert thread).
 
     When the fall detection thread reports a fall, this controller shows it and gives it to the
     alert thread together with the frame on screen as the capture. This controller is a QObject
@@ -42,11 +42,17 @@ class BaseMonitorController(QObject):
     Signing out is not handled here: the dashboard around the monitoring page reports it to the
     coordinator, which stops this controller (`shutdown`) before leaving the screen.
 
+    Signals:
+        fall_stored: A fall of the patient has just been stored (never in test mode). The
+            coordinator connects it to the Patients page's controller, which reloads the counts.
+
     Args:
         view: The monitoring page it drives.
         current_user: The signed-in user (the alert e-mails go to them).
         patient: Their patient, or None (then nothing is stored).
     """
+
+    fall_stored = Signal()
 
     # Each fall is stored and e-mailed to the caregiver. False in test mode (administrators).
     SENDS_ALERTS = True
@@ -112,7 +118,7 @@ class BaseMonitorController(QObject):
         self._stop_other_threads()
 
     def _start(self, source: int | str, strategy: MonitoringStrategy, message: str):
-        """Starts a monitoring: creates its three threads, connects their signals and starts them.
+        """Starts a monitoring: creates its threads (two in test mode), connects their signals and starts them.
 
         Args:
             source: Camera index (int) or video file path (str).
@@ -135,6 +141,7 @@ class BaseMonitorController(QObject):
         self.video_thread.finished.connect(self._on_video_thread_finished)          # the monitoring ended
         self.fall_detection_thread.fall_detected.connect(self._on_fall)             # a fall has just started
         if self.alert_thread is not None:
+            self.alert_thread.fall_stored.connect(self._on_fall_stored)               # fall saved
             self.alert_thread.notification_sent.connect(self._on_notification_sent)   # e-mail result
 
         # 3. Start them: the fall detector first (it loads its model while MediaPipe loads in the
@@ -220,6 +227,12 @@ class BaseMonitorController(QObject):
             self.view.log_event("INFO", Messages.SENDING_EMAIL)
         else:
             self.view.log_event("INFO", Messages.EMAIL_SKIPPED)
+
+    @Slot()
+    def _on_fall_stored(self):
+        """A fall is in the database: let the Patients page reload its counts (not after logging out)."""
+        if not self._closed:
+            self.fall_stored.emit()
 
     @Slot(bool)
     def _on_notification_sent(self, ok: bool):

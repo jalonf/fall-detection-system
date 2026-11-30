@@ -28,11 +28,11 @@ No test sends an e-mail: `smtplib.SMTP_SSL` is replaced by a mock in every notif
 
 | Folder | Kind | Tests | What is checked |
 |---|---|---:|---|
-| `tests/unit/` | Unit (pure logic, no Qt, camera or database) | 50 | Password rules and the 72-byte bcrypt limit; monitoring strategy per risk level (and the HIGH fallback); required questions per questionnaire section; roles and `is_admin()`; fall hysteresis (`is_fall`); e-mail normalisation |
+| `tests/unit/` | Unit (pure logic, no Qt, camera or database) | 57 | Password rules and the 72-byte bcrypt limit; e-mail address format; monitoring strategy per risk level (and the HIGH fallback); required questions per questionnaire section; roles and `is_admin()`; fall hysteresis (`is_fall`); e-mail normalisation |
 | `tests/integration/` | Integration (in-memory SQLite) | 26 | `UserRepository`: bcrypt hash and salt, sign-in with right and wrong passwords, e-mails compared without case, duplicate e-mails and unknown roles rejected. `PatientRepository`: several patients per caregiver, fall counts, a caregiver cannot read or delete another caregiver's patient, deleting removes the falls. `FallRepository`: store a fall, mark it as notified, database failures |
 | `tests/models/` | Saved models (`-m models`) | 15 | Both GRU models load and return a probability in [0, 1] for windows of their length; a model for another window length or with two outputs is rejected. The Random Forest returns a valid level for a complete questionnaire, a frail profile scores higher than a healthy one, the questionnaire asks exactly the model's features, missing answers are rejected |
 | `tests/notifications/` | Notifications (SMTP mocked) | 12 | The alert e-mail is built (recipient, sender, subject, plain-text and HTML bodies), the capture is attached as JPEG, no attachment without a capture, `send()` returns `False` on SMTP and network errors and without credentials; the HTML template escapes user text |
-| **Total** | | **103** | All pass (Python 3.11, Windows 11 and Ubuntu in CI) |
+| **Total** | | **110** | All pass (Python 3.11, Windows 11 and Ubuntu in CI) |
 
 ### Coverage
 
@@ -50,7 +50,8 @@ checked by the manual system tests below.
 | **Layers in the scope of the automated tests** | **97 %** |
 | Controllers (`src/controllers/`) | 0 % (manual tests) |
 | Video, fall-detection and alert threads, pose extractor (`src/threads/`, `src/ai/extractor.py`) | 0 % (manual tests) |
-| **All measured code** | **41 %** |
+| Others: DTOs, texts, colours, paths and `create_admin` (`src/dtos/`, `src/strings.py`, `src/palette.py`, `src/paths.py`, `src/create_admin.py`) | 73 % |
+| **All measured code** | **43 %** |
 
 The CI uploads the full report (`coverage.xml` and the HTML pages) as the `coverage-report`
 artifact of each run.
@@ -63,7 +64,8 @@ These cases need the real application, a webcam and, for the e-mail cases, Gmail
 `.env`. Run them on the build to be delivered and fill in the **Actual result** column (✅ pass /
 ❌ fail, with a note when it fails).
 
-**Set-up.** Start from an empty database (delete `app.db`), run `python -m src.main`, and create
+**Set-up.** Start from an empty database (with the application closed, delete `app.db`, `app.db-wal`
+and `app.db-shm`), run `python -m src.main`, and create
 one administrator with `python -m src.create_admin`. Have two test videos at hand: one with a fall
 and one without (for example from `data/fall_detection/raw/VideoDataset`).
 
@@ -72,7 +74,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
 | AUTH-01 | Sign up as "Familiar / Cuidador" with valid data and a strong password. | Toast "Cuenta creada"; the dashboard opens on the Patients page; the "En directo" tab is locked ("Añade antes un paciente"). | |
-| AUTH-02 | Sign up again with the same e-mail written in upper case. | The e-mail field is marked as already registered; no second account is created. | |
+| AUTH-02 | Sign up again with the same e-mail written in upper case. | The e-mail field says "Este correo ya está registrado."; no second account is created. | |
 | AUTH-03 | On sign-up, type a password without a number or a symbol. | The checklist shows the missing rules and the form says "La contraseña no cumple todos los requisitos."; it is not sent. | |
 | AUTH-04 | On sign-up, type two different passwords. | "Las contraseñas no coinciden."; the form is not sent. | |
 | AUTH-05 | Sign in with the account of AUTH-01, e-mail in mixed case. | Toast "Sesión iniciada"; the caregiver's dashboard opens. | |
@@ -87,11 +89,11 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | PAT-01 | As a caregiver, add a patient answering every question. | Toast "Paciente añadido" with the risk level; the patient is listed with that level and "Sin caídas". | |
 | PAT-02 | Try to add a patient leaving some required questions empty. | The form shows "Faltan N respuestas" and marks the sections; nothing is saved. | |
 | PAT-03 | Type an age of 50 in the questionnaire. | "Introduce un número entero entre 65 y 110."; the patient cannot be added. | |
-| PAT-04 | Add two more patients with a healthy and a frail profile. | Three patients listed, oldest first, each with its own level; the monitoring selector lists all three and the camera line shows each level's settings (LOW 640 × 480 · 15 fps, MEDIUM 1280 × 720 · 15 fps, HIGH 1280 × 720 · 30 fps). | |
+| PAT-04 | Add two more patients with a healthy and a frail profile. | Three patients listed in the order they were added, each with its own level; the monitoring selector lists all three and the camera line shows each level's settings (LOW 640 × 480 · 15 fps, MEDIUM 1280 × 720 · 15 fps, HIGH 1280 × 720 · 30 fps). | |
 | PAT-05 | Sign up a second caregiver and open their Patients page. | The list is empty: the first caregiver's patients are not shown. | |
 | PAT-06 | Start monitoring and open the Patients tab. | The tab is locked ("Detén la monitorización para gestionar pacientes"). | |
 | PAT-07 | Delete a patient that has stored falls. | The confirmation says how many falls will be deleted; after accepting, toast "Paciente eliminado" and the patient is gone. | |
-| PAT-08 | Rename `models/risk_model/risk_random_forest.joblib`, add a patient, then restore the file. | The patient is still added, with level HIGH (the strictest monitoring). | |
+| PAT-08 | Sign out and in again (the risk model stays in memory once a patient has been added in a session), rename `models/risk_model/risk_random_forest.joblib`, add a patient, then restore the file. | The patient is still added, with level HIGH (the strictest monitoring). | |
 
 ### Live camera
 
@@ -102,7 +104,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | CAM-03 | Choose a camera index with no camera ("Cámara 2") and start. | Log "No se pudo abrir la cámara 2"; status "Error de la fuente"; the interface stays responsive. | |
 | CAM-04 | Unplug the webcam while monitoring. | The camera-lost message is shown and the monitoring stops cleanly. | |
 | CAM-05 | Walk, sit down and stand up in front of the camera for two minutes. | No fall alert (no false positives). | |
-| CAM-06 | Simulate a fall onto a mattress in front of the camera. | Red alert "Caída detectada (NN %)" in under two seconds; status "Alerta de caída"; "Enterado" (Esc) acknowledges it. | |
+| CAM-06 | Simulate a fall onto a mattress in front of the camera. | Red alert "Caída detectada (NN%)" in under two seconds; status "Alerta de caída"; "Enterado" (Esc) acknowledges it. | |
 | CAM-07 | Stay on the floor after CAM-06 for a few seconds. | A single alert for the fall (hysteresis), not one per second. | |
 
 ### Video file (administrator)
@@ -121,6 +123,6 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 |---|---|---|---|
 | MAIL-01 | With `GMAIL_USER` / `GMAIL_APP_PASSWORD` set, monitor a patient and simulate a fall. | Log "Enviando el correo de aviso..." then "Correo de aviso enviado"; the caregiver receives "Vigía: alerta de caída - <patient>" with the time, confidence, notes and `caida.jpg` attached, the face blurred. | |
 | MAIL-02 | Simulate a second fall less than a minute later. | Log "Caída guardada; sin correo (ya se envió uno hace menos de un minuto)"; no second e-mail. | |
-| MAIL-03 | Stop and open the Patients page. | The patient shows 2 falls and the time of the latest. | |
+| MAIL-03 | Stop and open the Patients page (without signing out). | The patient shows 2 falls and the time of the latest. | |
 | MAIL-04 | Set a wrong `GMAIL_APP_PASSWORD`, restart and simulate a fall. | Log "No se pudo enviar el correo de aviso"; the fall is still stored; the next fall tries to send again. | |
 | MAIL-05 | As the administrator, simulate a fall with the camera. | The alert is shown, but no e-mail is sent and nothing is stored (test mode). | |

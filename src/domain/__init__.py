@@ -1,1 +1,4 @@
-"""Domain rules shared by every layer: user roles, password policy and the health questionnaire."""
+"""Domain rules shared by every layer.
+
+User roles, password and e-mail rules, the health questionnaire and the monitoring strategies.
+"""

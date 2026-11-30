@@ -24,16 +24,17 @@ SNAPSHOT_QUALITY = 85      # JPEG quality of the capture attached to the e-mail
 class AlertThread(QObject):
     """Alert thread: stores each fall and sends the alert e-mail, without blocking the video or the window.
 
-    It is the third of the three threads of a monitoring session: the controller creates it when
-    monitoring starts (together with the `VideoThread`), hands it each fall the
-    `FallDetectionThread` reports, and closes it when monitoring stops ("Stop", the end of a video
-    file, signing out).
+    It is the third of the three threads of a caregiver's monitoring session (administrators test
+    without it): the controller creates it when monitoring starts (together with the
+    `VideoThread`), hands it each fall the `FallDetectionThread` reports, and closes it when
+    monitoring stops ("Stop", a camera that disconnects, signing out).
 
     The object is created and called in the GUI thread: `handle` returns at once and the work
     runs in the alert thread itself, a single thread named `alert-thread` (a one-thread
     `ThreadPoolExecutor`, which starts it with the first fall). There, in order, it:
 
-    1. stores the `FallEvent` in the database (with its own connection, opened and closed there);
+    1. stores the `FallEvent` in the database (with its own connection, opened and closed there)
+       and emits `fall_stored`;
     2. encodes the capture as JPEG (only in memory) and sends the e-mail;
     3. marks the event as notified and emits `notification_sent`.
 
@@ -41,15 +42,19 @@ class AlertThread(QObject):
     fall is stored, but at most one e-mail goes out per `EMAIL_COOLDOWN_S`, so a person who
     struggles on the floor does not flood the caregiver's inbox.
 
+    Both signals are emitted from the alert thread, so a receiver living in the GUI thread gets
+    them as queued calls.
+
     Signals:
-        notification_sent(bool): Result of an alert e-mail. Emitted from the alert thread, so a
-            receiver living in the GUI thread gets it as a queued call.
+        fall_stored: A fall has just been stored in the database (the patient's fall count changed).
+        notification_sent(bool): Result of an alert e-mail.
 
     Args:
         user: The signed-in caregiver; the e-mails go to their address.
         patient: Their patient (whose falls are stored), or None (nothing is stored).
     """
 
+    fall_stored = Signal()
     notification_sent = Signal(bool)
 
     def __init__(self, user, patient=None):
@@ -102,6 +107,8 @@ class AlertThread(QObject):
             if self.patient is not None:
                 with db.connection_context():
                     fall_event = FallRepository().create_fall_event(self.patient, probability)
+                if fall_event is not None:
+                    self.fall_stored.emit()   # queued to the GUI thread: the Patients page reloads its counts
             if not send_email:
                 return
 

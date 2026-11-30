@@ -1,4 +1,4 @@
-"""Texts the application shows (Spanish): interface, messages, alert e-mail and video labels.
+"""Texts the application shows (Spanish): its name, interface, messages, alert e-mail and video labels.
 
 The health questionnaire is the exception: its texts stay in `src/domain/questionnaire.py`, next to the
 values the risk model reads for each answer.
@@ -11,6 +11,9 @@ from __future__ import annotations
 from typing import ClassVar
 
 from src.domain.roles import ADMINISTRATOR, CAREGIVER, MEDICAL_STAFF
+
+APP_NAME = "Vigía"
+APP_DESCRIPTION = "Detección de caídas y control del riesgo"
 
 EM_DASH = "—"
 
@@ -104,7 +107,6 @@ class Register:
     PHONE_INVALID = "Introduce un teléfono con prefijo, p. ej. +34 600 000 000."
     ROLE_REQUIRED = "Elige un rol."
     EMAIL_INVALID = "Introduce un correo electrónico válido."
-    EMAIL_IN_USE = "Este correo ya está registrado."
     PASSWORD_WEAK = "La contraseña no cumple todos los requisitos."
     PASSWORD_TOO_LONG = "Contraseña demasiado larga: máximo 72 caracteres (menos con tildes o emojis)."
     PASSWORD_MISMATCH = "Las contraseñas no coinciden."
@@ -313,7 +315,7 @@ class Messages:
     REQUIRED_FIELDS = "Rellena todos los campos obligatorios."
     BAD_CREDENTIALS = "Correo o contraseña incorrectos. Inténtalo de nuevo."
     INVALID_ROLE = "Elige un rol válido."
-    EMAIL_TAKEN = "No se pudo completar el registro: este correo ya está en uso."
+    EMAIL_TAKEN = "Este correo ya está registrado."
     REGISTRATION_FAILED = "No se pudo completar el registro. Inténtalo de nuevo."
     PATIENT_NOT_SAVED = "No se pudo guardar el paciente. Inténtalo de nuevo."
     PATIENT_NOT_DELETED = "No se pudo eliminar el paciente. Inténtalo de nuevo."
@@ -347,7 +349,7 @@ class Email:
     PATIENT = "Paciente"
     DETECTED_AT = "Fecha y hora"
     CONFIDENCE = "Confianza"
-    NOTES = "Notas clínicas"
+    NOTES = "Notas médicas"
     IMAGE = "Imagen"
     IMAGE_ATTACHED = "adjunta a este correo"
     IMAGE_MISSING = "no disponible"

@@ -1,8 +1,8 @@
 """Builds the risk-assessment dataset from the ESdE 2025 health survey (INE).
 
 It keeps the respondents aged 65+, computes the predictors the application asks in its
-questionnaire and the targets (accidents at home or during leisure time), and writes the CSV
-with its dictionary to `data/risk_assessment/processed/`.
+questionnaire and three proxy targets (the model learns `y_accident_home`, an accident at home), and
+writes the CSV with its dictionary to `data/risk_assessment/processed/`.
 
     python -m training.risk_assessment.build_risk_dataset_esde
 """

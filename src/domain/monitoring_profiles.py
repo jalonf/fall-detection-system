@@ -55,13 +55,16 @@ _STRATEGIES: dict[str, type[MonitoringStrategy]] = {
     "HIGH": HighRiskStrategy,
 }
 RISK_LEVELS = tuple(_STRATEGIES)   # ("LOW", "MEDIUM", "HIGH")
+# The strictest level: used when a patient's level cannot be calculated or is unknown, and as the
+# administrators' first test profile.
+DEFAULT_RISK_LEVEL = HighRiskStrategy.name
 
 
 def strategy_for(risk_level: str | None) -> MonitoringStrategy:
     """Returns the monitoring strategy matching the risk level.
 
-    An unknown or missing level gets HIGH, the strictest monitoring, as when the risk level
-    cannot be calculated (`PatientsController`).
+    An unknown or missing level gets `DEFAULT_RISK_LEVEL` (HIGH, the strictest monitoring), as when
+    the risk level cannot be calculated (`PatientsController`).
     """
-    strategy_cls = _STRATEGIES.get((risk_level or "").upper(), HighRiskStrategy)
+    strategy_cls = _STRATEGIES.get((risk_level or "").upper(), _STRATEGIES[DEFAULT_RISK_LEVEL])
     return strategy_cls()

@@ -5,7 +5,7 @@ its name, the current value and a trend line of the last 30 seconds — so the m
 reads at a glance. The hip-height trend is drawn upside down (0 = top of the frame), so a fall
 shows as the line dropping.
 
-`AdminController` calls `update_frame` and `update_telemetry` directly for every frame. Frames
+`AdminView.show_pose` calls `update_frame` and `update_telemetry` for every frame `AdminController` shows. Frames
 are ignored while monitoring is stopped; telemetry is only stored, then sampled and painted at
 4 Hz while live. Everything on the right is painted, so updates never relayout.
 """

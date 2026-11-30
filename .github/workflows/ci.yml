@@ -27,8 +27,9 @@ jobs:
 
       - name: Install system libraries
         run: |
-          # Qt (imported by the e-mail template through the theme) and OpenCV need these shared
-          # libraries even without a screen; the runner image does not always ship them.
+          # OpenCV (imported by Keras when the saved-model tests load TensorFlow) needs libGL even
+          # without a screen, and Qt needs libEGL and xkbcommon for any test that imports PySide6;
+          # the runner image does not always ship them.
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1 libgl1 libxkbcommon0
 

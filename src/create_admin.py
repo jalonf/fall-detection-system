@@ -14,7 +14,6 @@ shell history) and follows the same rules as the sign-up form.
 import argparse
 import getpass
 import logging
-import re
 import sys
 
 from src.database.connection import db, init_tables
@@ -22,11 +21,10 @@ from src.database.models.fall_event import FallEvent
 from src.database.models.patient import Patient
 from src.database.models.user import User
 from src.domain import password_policy
+from src.domain.email_address import EMAIL_PATTERN
 from src.domain.roles import ADMINISTRATOR
 from src.repositories.user_repository import UserRepository
 from src.strings import Register, role_label
-
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")   # same rule as the sign-in form
 
 
 def _ask(prompt: str, value: str | None, valid, error: str) -> str:

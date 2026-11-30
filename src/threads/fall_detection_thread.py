@@ -45,7 +45,8 @@ class FallDetectionThread(QThread):
     delivers fewer (a webcam that cannot reach 30 FPS at 1280 x 720) does not stretch it either:
     the sampling instants it misses are filled in by linear interpolation between its frames, so
     the model never sees the movement in slow motion. While nobody is seen, the last pose is
-    repeated, also as in training.
+    repeated, as in training; before the first person is seen nothing is added (training pads
+    those frames with zeros instead), so the first window only starts once someone is in view.
 
     Hysteresis decides what a fall is: it starts when the probability reaches `FALL_ON` and ends
     when it drops below `FALL_OFF`, so a probability hovering around 0.5 is one fall, not many.

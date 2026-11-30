@@ -3,7 +3,7 @@
 Administrators have no patient. In the context strip, where the patient would be, they choose a test
 profile: the camera settings and fall model of a risk level. Everything runs in test mode
 (`AdminController`): falls are shown and logged, but never stored or e-mailed. The screen also analyses
-video files and shows the pose analysis panel (`skeleton_panel`, fed directly by `AdminController`).
+video files and shows the pose analysis panel (`skeleton_panel`, fed by `AdminController` through `show_pose`).
 The top bar around it belongs to the dashboard (`AdminDashboardView`).
 
 Contract, on top of BaseMonitorView's: the signal `upload_requested(str)` (a video file to analyse),
@@ -19,7 +19,7 @@ from PySide6.QtCore import Signal, Slot
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QVBoxLayout
 
-from src.domain.monitoring_profiles import RISK_LEVELS, strategy_for
+from src.domain.monitoring_profiles import DEFAULT_RISK_LEVEL, RISK_LEVELS, strategy_for
 from src.dtos.telemetry import Telemetry
 from src.strings import Monitor, risk_level_label
 from src.views.base_monitor_view import BaseMonitorView, SourceInfo, camera_spec
@@ -31,7 +31,7 @@ from src.views.components.monitor.skeleton_panel import SkeletonPanel
 from src.views.monitor_state import RUNNING
 
 SETTINGS_TEST_PROFILE = "admin/test_profile"
-DEFAULT_TEST_PROFILE = "HIGH"      # the strictest profile, as for a patient whose level is unknown
+DEFAULT_TEST_PROFILE = DEFAULT_RISK_LEVEL   # the strictest profile, as for a patient whose level is unknown
 
 
 class _ProfileCombo(Combo):

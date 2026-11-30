@@ -85,6 +85,7 @@ class AppCoordinator:
             monitor = MonitorController(view.monitoring, current_user=user)
             patients = PatientsController(view.patients, user)
             patients.refresh()      # fills the Patients page and, through it, the monitoring page's selector
+            monitor.fall_stored.connect(patients.refresh)   # a stored fall changes the patient's fall count
             controllers = (monitor, patients)
         view.logout_requested.connect(self.sign_out)
         return Screen(view, controllers)

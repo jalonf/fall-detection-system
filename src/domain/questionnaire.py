@@ -119,7 +119,7 @@ QUESTIONS = (
     # --- Medication ---
     _number("n_prescribed_med_types", "Medicamentos distintos recetados por un médico", MEDICATION, 0, 23),
     _check("takes_sedatives", "Tranquilizantes, relajantes o pastillas para dormir", MEDICATION),
-    _check("takes_antidepressants", "Antidepresivos", MEDICATION),
+    _check("takes_antidepressants", "Antidepresivos o estimulantes", MEDICATION),
     _check("takes_bp_medication", "Medicinas para la tensión arterial", MEDICATION),
 )
 

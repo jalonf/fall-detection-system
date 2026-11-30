@@ -22,11 +22,11 @@ class UserRepository:
     """Handles all database operations for the users."""
 
     def create_user(self, name, email, phone, password, role):
-        """Encrypts the password and saves the user in the DB (the e-mail in lower case)."""
+        """Hashes the password with bcrypt and saves the user in the DB (the e-mail in lower case)."""
         email = normalize_email(email)
         try:
             logger.info("Attempting to create new user with email: %s", email)
-            # Encrypt the password for security
+            # Hash the password (bcrypt, random salt): it is never stored in plain text
             salt = bcrypt.gensalt()
             hashed_pw = bcrypt.hashpw(password.encode('utf-8'), salt)
             

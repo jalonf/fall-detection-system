@@ -31,8 +31,9 @@ Developed as a **Bachelor's Thesis (Trabajo de Fin de Grado, TFG)**.
 ## How it works
 
 The work is split in three threads besides the interface (all in `src/threads/`), so none of them
-ever waits for another. The monitoring controller creates, connects and stops the three of them at
-every "Start" / "Stop". Each thread is named after its job, and the log shows which one wrote each line:
+ever waits for another. The monitoring controller creates, connects and stops them at every "Start" /
+"Stop" (administrators test without the alert thread, so their runs have two). Each thread is named
+after its job, and the log shows which one wrote each line:
 
 1. **Video thread** (`VideoThread`, `video-thread`; it reads a camera or a video file), for every frame:
    * **Pose:** `MediaPipeExtractor` returns the 33 body landmarks in 3D (meters), centred on the
@@ -53,7 +54,8 @@ every "Start" / "Stop". Each thread is named after its job, and the log shows wh
    hovering around the threshold is one fall, not many.
 3. **Alert thread** (`AlertThread`, `alert-thread`): when a fall starts, the controller hands it over; this thread
    stores the `FallEvent` and e-mails the caregiver with the capture (encoded in memory) attached.
-   Every fall is stored, but at most one e-mail goes out per minute.
+   Every fall is stored, but at most one e-mail goes out per minute. Each stored fall also reloads
+   the patient list, so the "Pacientes" tab always shows the current fall count.
 
 ### Risk levels
 
@@ -90,19 +92,26 @@ application's hysteresis, which gives the share of falls that raise an alarm and
 activities that raise a false one. The training script logs these results, and the confusion
 matrices are in `docs/high_risk_30fps/` and `docs/low_risk_15fps/`.
 
-Results by subject (mean ± standard deviation over the 5 groups; 29 subjects, 2,013 videos: the
-2,014 of the dataset except one shorter than one second, which gives no window):
+Results by subject (29 subjects, 2,013 videos: the 2,014 of the dataset except one shorter than one
+second, which gives no window). Each figure is the mean over the 5 groups ± their standard deviation.
+The window rows decide each window at 0.5; the video rows replay every video with the application's
+0.6 / 0.4 hysteresis:
 
 | | 30 FPS model | 15 FPS model |
 |---|---|---|
-| Window accuracy | 0.906 ± 0.019 | 0.918 ± 0.006 |
-| Window precision / recall | 0.927 / 0.881 | 0.942 / 0.889 |
-| Window ROC AUC | 0.956 ± 0.011 | 0.968 ± 0.010 |
-| Fall videos that raise an alarm | 98.1 % | 98.8 % |
-| Normal-activity videos that raise a false alarm | 12.6 % | 11.5 % |
+| Window accuracy | 0.909 ± 0.020 | 0.921 ± 0.007 |
+| Window precision | 0.930 ± 0.038 | 0.945 ± 0.023 |
+| Window recall | 0.883 ± 0.049 | 0.892 ± 0.027 |
+| Window F1 | 0.904 ± 0.025 | 0.917 ± 0.011 |
+| Window ROC AUC | 0.957 ± 0.013 | 0.968 ± 0.011 |
+| Fall videos that raise an alarm | 98.0 ± 2.0 % | 98.9 ± 0.5 % |
+| Normal-activity videos that raise a false alarm | 12.0 ± 7.1 % | 11.1 ± 4.7 % |
 
 The clips are short (about 1.9 s) and the normal activities include movements that resemble a fall,
-so the false-alarm share is per clip, not per hour of real monitoring.
+so the false-alarm share is per clip, not per hour of real monitoring. The confusion matrices in
+`docs/` pool the 5 groups instead of averaging them, so their shares differ slightly from the table
+(at 15 FPS, 117 of the 1,016 normal-activity videos raise a false alarm: 11.5 %, against the 11.1 %
+mean of the table).
 
 ---
 
@@ -110,8 +119,8 @@ so the false-alarm share is per clip, not per hour of real monitoring.
 
 The application follows **Model-View-Controller** on top of PySide6 (Qt):
 
-* **Views** (`src/views/`): the login / sign-up screen (`AuthView`) and one dashboard per role
-  (`dashboard_view.py`). A dashboard is a shell: the top bar (the application's mark, the tabs, the
+* **Views** (`src/views/`): the login / sign-up screen (`AuthView`) and two dashboards
+  (`dashboard_view.py`): one for caregivers and medical staff, one for administrators. A dashboard is a shell: the top bar (the application's mark, the tabs, the
   date and the account menu) over sibling pages that do not know about each other. The caregiver's
   (`CaregiverDashboardView`) has a live monitoring page ("En directo", `MonitorView`) and a patients
   page ("Pacientes", `PatientsPage`), and applies the rules that link them (the patient list fills the
@@ -119,7 +128,9 @@ The application follows **Model-View-Controller** on top of PySide6 (Qt):
   (`AdminDashboardView`) has only its monitoring page (`AdminView`), titled "Pruebas de detección". Sign-in and sign-up are single
   pages built the same way; the new patient form is one page of section cards generated from the
   questionnaire (`src/domain/questionnaire.py`), with a fixed bar that shows how much is answered.
-  Every colour, size and animation timing comes from the design tokens in `src/views/theme.py`.
+  Every colour comes from `src/palette.py`, and the shared spacing, sizes, radii and animation timings
+  from the design tokens in `src/views/theme.py`; a size that only one component uses is a constant of
+  that component.
 * **Navigation** (`src/navigation/`, Application Controller / Coordinator pattern): `AppCoordinator`
   owns the flow (sign-in → the dashboard of the user's role → sign-out) and builds each screen (a view
   and one controller per page); views and controllers only report events and never open screens
@@ -127,8 +138,9 @@ The application follows **Model-View-Controller** on top of PySide6 (Qt):
   stops the controllers of the screen being left (releasing the camera) and destroys its view.
 * **Controllers** (`src/controllers/`): `AuthController` handles login and sign-up (the account
   only). `PatientsController` lists, adds (calculating the risk level) and deletes the caregiver's
-  patients.
-  `BaseMonitorController` creates, connects and stops the three threads of each monitoring, shows
+  patients, and reloads the list after every fall stored while monitoring (`AppCoordinator` connects
+  `MonitorController.fall_stored` to it).
+  `BaseMonitorController` creates, connects and stops the threads of each monitoring, shows
   what they report and hands each fall to the alert thread; `MonitorController` and
   `AdminController` extend it. `MonitorController` monitors the patient chosen in the view; the
   patients themselves are managed by `PatientsController` (both are built by `AppCoordinator`, one
@@ -146,6 +158,9 @@ The application follows **Model-View-Controller** on top of PySide6 (Qt):
   defined in `src/domain/roles.py`. Administrators simply have no `Patient`.
 * **Notifications** (`src/notifications/`): `EmailNotifier` and the template build and send the
   alert e-mail (the `AlertThread` uses them).
+* **Shared resources**: `src/strings.py` (every text the application shows, its name included),
+  `src/palette.py` (the colours, without Qt) and `src/paths.py` (file locations). The layers below the
+  views take their texts and colours from these modules and never import from `src/views/`.
 
 ---
 
@@ -165,10 +180,12 @@ fall-detection-system/
 │   ├── main.py             # Entry point: logging, theme, database and the main window
 │   ├── create_admin.py     # Command that creates administrator (tester) accounts
 │   ├── paths.py            # Locations of the models, datasets and database (built from the project root)
+│   ├── strings.py          # Every text the application shows (Spanish), its name included
+│   ├── palette.py          # Colour tokens, without Qt (interface, video thread and alert e-mail)
 │   ├── ai/                 # MediaPipe pose extractor, GRU fall model and risk-level assessor
 │   ├── controllers/        # Sign-in / sign-up, patients and monitoring (caregiver and administrator)
 │   ├── database/           # SQLite connection and Peewee models
-│   ├── domain/             # Domain rules: roles, password policy, questionnaire, monitoring strategies
+│   ├── domain/             # Domain rules: roles, password and e-mail rules, questionnaire, monitoring strategies
 │   ├── dtos/               # Data transfer objects between layers (immutable dataclasses)
 │   ├── notifications/      # Alert e-mail (sender and template)
 │   ├── repositories/       # Database access for users, patients and fall events
@@ -183,10 +200,13 @@ fall-detection-system/
 │       ├── build_risk_dataset_esde.py  # ESdE 2025 microdata → risk-assessment dataset (.csv)
 │       └── train_risk_model.py         # Trains and evaluates the Random Forest risk model
 ├── tests/                  # Automated tests: unit, integration (in-memory SQLite), saved models, e-mail
+├── .github/workflows/ci.yml  # CI: linter and tests on every push and pull request to main
+├── pyproject.toml          # Configuration of Ruff, pytest and coverage
 └── requirements.txt        # Dependencies of the application, the training scripts and the tests
 ```
 
-Created at runtime and ignored by Git: `app.db` (database) and `app.log` (log).
+Created at runtime and ignored by Git: `app.db` (database, with SQLite's `app.db-wal` and `app.db-shm`
+files next to it) and `app.log` (log).
 
 ---
 
@@ -299,7 +319,7 @@ python -m training.risk_assessment.build_risk_dataset_esde
 ```
 
 This writes `data/risk_assessment/processed/risk_dataset_esde2025.csv` (people aged 65+, the 28
-predictors that the application asks the patient, the targets and the survey weight) and a
+predictors that the application asks about the patient, the targets and the survey weight) and a
 `..._dictionary.csv` that explains every column. The survey has no question about falls, so the
 model learns a proxy: an accident at home in the last 12 months, the closest the survey gets to a
 fall at home.
@@ -346,7 +366,9 @@ The application only needs that `.joblib` file. Questions are defined once in
 ## Datasets
 
 Neither dataset is redistributed in this repository (`data/` is ignored by Git): download them from
-their sources. The trained models in `models/` were derived from them.
+their sources. The trained models in `models/fall_detection/` and `models/risk_model/` were derived
+from them; the pose models in `models/pose/` are Google's, redistributed unchanged (see
+[Pose estimation](#pose-estimation-mediapipe-pose-landmarker)).
 
 ### Fall detection: Video-Based Fall Detection Dataset
 
@@ -374,12 +396,24 @@ their sources. The trained models in `models/` were derived from them.
 * **Terms:** any publication obtained from the microdata must cite the Ministerio de Sanidad and the
   INE as the source of the primary data.
 
+### Pose estimation: MediaPipe Pose Landmarker
+
+> Google. *MediaPipe Pose Landmarker* models, full and heavy (model card: *BlazePose GHUM 3D*).
+> https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker
+
+* **Files:** `models/pose/pose_landmarker_full.task` (used by default) and
+  `models/pose/pose_landmarker_heavy.task` (optional, see `POSE_LANDMARKER_MODEL_PATH`), downloaded
+  from the MediaPipe models bucket (`storage.googleapis.com/mediapipe-models/pose_landmarker/`) and
+  redistributed unchanged.
+* **Licence:** [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), as stated in their
+  model card.
+
 ---
 
 ## Code quality
 
 ```bash
-pip install ruff
+pip install ruff==0.17.1      # the version the CI uses
 ruff check src/ training/ tests/
 pytest --cov
 ```

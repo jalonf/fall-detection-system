@@ -1,12 +1,12 @@
-"""Fall-alert e-mail: plain-text and HTML bodies, styled with the application's design tokens."""
+"""Fall-alert e-mail: plain-text and HTML bodies, styled with the application's colour tokens (`src/palette.py`)."""
 
 from html import escape
 
-from src.strings import Email
-from src.views.theme import APP_DESCRIPTION, APP_NAME, Colors
+from src.palette import Colors
+from src.strings import APP_DESCRIPTION, APP_NAME, Email
 
-# E-mail clients ignore custom fonts and stylesheets, so every style is inline and the
-# stacks below mirror the ones in `views.theme.Fonts` (Segoe UI first, system fallbacks).
+# E-mail clients ignore custom fonts and stylesheets, so every style is inline and the stacks
+# below start with Segoe UI, the application's font (`ThemeManager.app_font`), then system fallbacks.
 _FONT_UI = "'Segoe UI', -apple-system, BlinkMacSystemFont, Inter, 'Helvetica Neue', Roboto, Arial, sans-serif"
 _FONT_MONO = "'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace"
 
@@ -155,7 +155,7 @@ def render_fall_alert_email(
               </td>
             </tr>
 
-            <!-- Clinical notes: inset block, like the app's sunken fills -->
+            <!-- Medical notes: inset block, like the app's sunken fills -->
             <tr>
               <td style="padding: 8px 32px 24px 32px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: {c.SURFACE_ALT}; border: 1px solid {c.BORDER}; border-radius: 6px;">

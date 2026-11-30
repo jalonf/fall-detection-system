@@ -5,13 +5,9 @@ env/
 __pycache__/
 *.py[cod]
 
-# Datasets and heavy models (DO NOT push to Git!)
+# Datasets (download them, see data/README.md). The models in models/ are versioned on purpose.
 data/*
 !data/README.md
-models/**/*.pth
-models/**/*.pt
-models/**/*.onnx
-models/**/*.h5
 
 # Temporary notebooks and IDE caches
 .ipynb_checkpoints/
@@ -25,9 +21,6 @@ Thumbs.db
 
 # Database (also SQLite's -wal / -shm / -journal side files)
 app.db*
-
-# Logs
-app.log
 
 # Test and coverage reports
 .pytest_cache/

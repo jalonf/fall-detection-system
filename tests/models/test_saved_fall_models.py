@@ -30,7 +30,7 @@ def test_model_returns_a_probability_for_a_zero_window(loaded):
 
 
 def test_model_returns_a_probability_for_random_poses(loaded):
-    """Random normalised poses (coordinates in [0, 1]) also give a probability between 0 and 1."""
+    """Random coordinates in [0, 1] (valid input, not realistic poses in metres) also give a probability in [0, 1]."""
     predict, seq_len = loaded
     rng = np.random.default_rng(0)
     for _ in range(5):

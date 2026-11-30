@@ -13,8 +13,9 @@ from src.database.models.patient import Patient
 from src.database.models.user import User
 from src.navigation.coordinator import AppCoordinator
 from src.paths import LOG_FILE
+from src.strings import APP_NAME
 from src.views import icons
-from src.views.theme import APP_NAME, ThemeManager
+from src.views.theme import ThemeManager
 
 os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")

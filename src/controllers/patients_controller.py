@@ -5,6 +5,7 @@ import logging
 from PySide6.QtCore import QObject, Slot
 
 from src.ai.risk_assessor import RiskAssessor
+from src.domain.monitoring_profiles import DEFAULT_RISK_LEVEL
 from src.dtos.patient_form_data import PatientFormData
 from src.repositories.patient_repository import PatientRepository
 from src.strings import Messages
@@ -12,7 +13,7 @@ from src.strings import Messages
 logger = logging.getLogger(__name__)
 
 # Used when the risk level cannot be calculated: the strictest monitoring.
-FALLBACK_RISK_LEVEL = "HIGH"
+FALLBACK_RISK_LEVEL = DEFAULT_RISK_LEVEL
 
 
 class PatientsController(QObject):
@@ -35,8 +36,9 @@ class PatientsController(QObject):
         self.page.add_requested.connect(self.add_patient)
         self.page.delete_requested.connect(self.delete_patient)
 
+    @Slot()
     def refresh(self) -> None:
-        """Loads the caregiver's patients into the page."""
+        """Loads the caregiver's patients into the page (also after each fall stored while monitoring)."""
         self.page.set_patients(self.patient_repo.get_summaries(self.caregiver))
 
     def _assess_risk(self, answers: dict[str, float]) -> str:

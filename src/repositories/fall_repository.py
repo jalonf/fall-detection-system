@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class FallRepository:
-    """Handles all database operations for fall events and inference logs."""
+    """Handles all database operations for fall events."""
 
     def create_fall_event(self, patient, prediction_probability, notification_sent=False):
         """Saves a new fall event record linked to a patient."""

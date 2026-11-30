@@ -7,8 +7,6 @@ controller show inline in a danger callout above the fields; there are no error 
 
 from __future__ import annotations
 
-import re
-
 from PySide6.QtCore import QRegularExpression, Qt, Signal, Slot
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtWidgets import (
@@ -19,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.domain.email_address import EMAIL_PATTERN
 from src.strings import Login
 from src.views.components.auth.page_heading import PageHeading
 from src.views.components.common.button import make_button
@@ -28,7 +27,6 @@ from src.views.components.common.inputs import PasswordEdit, make_line_edit
 from src.views.components.common.painting import Divider
 from src.views.theme import Colors, Space, make_label
 
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EMAIL_CHARACTERS = r"[^\s@]*@?[^\s@]*"
 COLUMN = 480        # width of the form column on ordinary windows...
 COLUMN_MAX = 560    # ...growing with the page up to this on wide ones (wider fields only look stretched)

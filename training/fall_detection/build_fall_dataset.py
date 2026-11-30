@@ -48,7 +48,8 @@ def subject_of(video_file: Path) -> int:
 def video_poses(extractor: MediaPipeExtractor, video_file: Path) -> tuple[np.ndarray, float]:
     """The pose of every frame of a video, and its frame rate.
 
-    A frame without a person repeats the last pose (zeros before the first one), as the application does.
+    A frame without a person repeats the last pose, as the application does. Frames before the first
+    person get zeros; the application skips them instead and starts its window with the first person.
     """
     cap = cv2.VideoCapture(str(video_file))
     fps = cap.get(cv2.CAP_PROP_FPS)

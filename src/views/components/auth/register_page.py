@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.domain import password_policy
+from src.domain.email_address import EMAIL_PATTERN
 from src.domain.roles import SIGNUP_ROLES
 from src.dtos.registration_data import RegistrationData, RegistrationField
 from src.strings import Register, role_label
@@ -33,7 +34,6 @@ from src.views.components.auth.login_page import (
     COLUMN,
     COLUMN_MAX,
     EMAIL_CHARACTERS,
-    EMAIL_PATTERN,
     labelled_divider,
 )
 from src.views.components.auth.page_heading import PageHeading
@@ -205,16 +205,17 @@ class RegisterPage(QWidget):
         """The controller refused the sign-up: point at the field, or explain it in the callout.
 
         Args:
-            message: What went wrong; shown in the callout when no field is given.
+            message: What went wrong: shown under the rejected field, or in the callout when no
+                field is given.
             field: The field the controller rejected, or None.
         """
         self.set_busy(False)
         if field is RegistrationField.EMAIL:
-            self.email_field.set_error(Register.EMAIL_IN_USE)
+            self.email_field.set_error(message)
             self._reveal(self.email_field, self.email)
             self.email.selectAll()
         elif field is RegistrationField.ROLE:
-            self.role_field.set_error(Register.ROLE_REQUIRED)
+            self.role_field.set_error(message)
             self._reveal(self.role_field, self.role.focus_target())
         else:
             self.error.set_message(message)
