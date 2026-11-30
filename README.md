@@ -92,25 +92,25 @@ application's hysteresis, which gives the share of falls that raise an alarm and
 activities that raise a false one. The training script logs these results, and the confusion
 matrices are in `docs/high_risk_30fps/` and `docs/low_risk_15fps/`.
 
-Results by subject (29 subjects, 2,013 videos: the 2,014 of the dataset except one shorter than one
-second, which gives no window). Each figure is the mean over the 5 groups ± their standard deviation.
+Results by subject (29 subjects, 2,003 videos: the 2,014 of the dataset except 11 normal-activity
+videos that give no window, see `data/README.md`). Each figure is the mean over the 5 groups ± their standard deviation.
 The window rows decide each window at 0.5; the video rows replay every video with the application's
 0.6 / 0.4 hysteresis:
 
 | | 30 FPS model | 15 FPS model |
 |---|---|---|
-| Window accuracy | 0.909 ± 0.020 | 0.921 ± 0.007 |
-| Window precision | 0.930 ± 0.038 | 0.945 ± 0.023 |
-| Window recall | 0.883 ± 0.049 | 0.892 ± 0.027 |
-| Window F1 | 0.904 ± 0.025 | 0.917 ± 0.011 |
-| Window ROC AUC | 0.957 ± 0.013 | 0.968 ± 0.011 |
-| Fall videos that raise an alarm | 98.0 ± 2.0 % | 98.9 ± 0.5 % |
-| Normal-activity videos that raise a false alarm | 12.0 ± 7.1 % | 11.1 ± 4.7 % |
+| Window accuracy | 0.958 ± 0.010 | 0.957 ± 0.012 |
+| Window precision | 0.959 ± 0.012 | 0.962 ± 0.011 |
+| Window recall | 0.956 ± 0.019 | 0.952 ± 0.021 |
+| Window F1 | 0.957 ± 0.011 | 0.957 ± 0.013 |
+| Window ROC AUC | 0.988 ± 0.005 | 0.987 ± 0.004 |
+| Fall videos that raise an alarm | 99.5 ± 0.3 % | 99.5 ± 0.5 % |
+| Normal-activity videos that raise a false alarm | 7.1 ± 1.9 % | 7.2 ± 2.1 % |
 
 The clips are short (about 1.9 s) and the normal activities include movements that resemble a fall,
 so the false-alarm share is per clip, not per hour of real monitoring. The confusion matrices in
 `docs/` pool the 5 groups instead of averaging them, so their shares differ slightly from the table
-(at 15 FPS, 117 of the 1,016 normal-activity videos raise a false alarm: 11.5 %, against the 11.1 %
+(at 15 FPS, 73 of the 1,006 normal-activity videos raise a false alarm: 7.3 %, against the 7.2 %
 mean of the table).
 
 ---
@@ -380,8 +380,8 @@ from them; the pose models in `models/pose/` are Google's, redistributed unchang
   daily living (walking, running, getting up from the floor...).
 * **Licence:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 * **Changes made:** the videos were not modified or redistributed. They were subsampled to 15 and
-  30 FPS and converted into one-second windows of MediaPipe 3D poses to train the GRU fall models
-  (`training/fall_detection/build_fall_dataset.py`).
+  30 FPS and converted into one-second windows of MediaPipe 3D poses, taken from the end of each
+  video, to train the GRU fall models (`training/fall_detection/build_fall_dataset.py`).
 
 ### Fall-risk assessment: ESdE 2025 (INE)
 

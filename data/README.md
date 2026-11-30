@@ -41,12 +41,17 @@ each mode, four arrays with one entry per window:
 
 | Mode | Frame rate | Windows | Falls |
 |---|---|---|---|
-| `high_risk_30fps` | 30 FPS, 30-frame windows | 4,025 | 1,994 |
-| `low_risk_15fps` | 15 FPS (every second frame), 15-frame windows | 5,046 | 2,484 |
+| `high_risk_30fps` | 30 FPS, 30-frame windows | 3,982 | 1,993 |
+| `low_risk_15fps` | 15 FPS (every second frame), 15-frame windows | 3,982 | 1,993 |
 
-Consecutive windows of a video overlap by half. A frame where nobody is found repeats the last pose
-(zeros before the first one). The subject and video let the evaluation keep every video of a person
-out of training (`train_fall_model.py`).
+As in the application, each video gets a new MediaPipe extractor, the frames before the person is
+first found are skipped and a later frame where nobody is found repeats the last pose. The windows
+start every half second (15 frames at 30 FPS, 8 at 15 FPS) and are taken from the end of the video
+back, so what does not fill a window is the beginning, before the action (about 0.4 s): both modes
+get two windows from almost every video. 2,003 videos give windows (997 falls, 1,006 normal
+activities); 11 normal-activity videos give none, one because it is shorter than one second and ten
+because MediaPipe finds the person too late, or never, to fill one. The subject and video let the
+evaluation keep every video of a person out of training (`train_fall_model.py`).
 
 ## Risk assessment
 
