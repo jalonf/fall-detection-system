@@ -2,7 +2,9 @@
 
 Every question is one input of the risk model (`src/ai/risk_assessor.py`): `key` is the name of the
 model's feature and every answer carries the number the model was trained with (see
-`training/risk_assessment/build_risk_dataset_esde.py`, where each feature is documented). The questions
+`training/risk_assessment/build_risk_dataset_esde.py`, where each feature is documented together with
+the three criteria used to choose them: a known fall risk factor, answerable by the caregiver without
+clinical tests, and not a consequence of the accident). The questions
 are grouped in `SECTIONS`, in the order the new patient form shows them; the form is built from
 `QUESTIONS`, so adding or changing a question only means editing this module.
 """

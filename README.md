@@ -320,15 +320,16 @@ LOW, the next 30 % MEDIUM and the highest 20 % HIGH. Current results (5-fold cro
 | Accidents caught by flagging MEDIUM or HIGH | 85 % (specificity 53 %) |
 | Accidents caught by flagging HIGH only | 55 % (specificity 83 %) |
 
-The questions that weigh most are the difficulty to shower, to do heavy housework, to get up from a
-chair, to walk 500 m and to climb stairs, then age. Two decisions were checked against the data:
+The 28 questions were chosen with three criteria:
 
-* **Target.** With the same model and folds, an accident at home (AUC 0.779) separates the levels
-  better than an accident at home or during leisure time (0.726) or than any accident or permanent
-  injury from one (0.712), which mix in active people's leisure injuries and old accidents.
-* **Questions.** 32 more ESdE variables (dementia, body mass index, social support, alcohol, help
-  received, the other daily activities...) were added one by one to the 28 questions and compared
-  over 15 folds: none improved the AUC by more than 0.003, so the questionnaire stays at 28 questions.
+* **A known fall risk factor.** Each one is a recognised risk factor of falls in older people
+  (mobility and strength, medication, chronic conditions, senses, cognition...). The reason for each
+  is the `fall_relation` of its feature in `build_risk_dataset_esde.py`, also written to the dataset
+  dictionary.
+* **Answerable by the caregiver.** It can be answered from what the caregiver knows about the
+  patient, without clinical tests or measurements.
+* **Not a consequence of the accident.** Nothing that happens after an accident (emergency care, a
+  permanent injury) is a predictor, so the model cannot learn the outcome from the answers.
 
 The survey measures the answers and the accidents at the same time, so the model identifies the
 profile of the older people who have had an accident at home; it is a screening of how closely to

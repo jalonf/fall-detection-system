@@ -76,7 +76,12 @@ def prescribed_medicine_types(df: pd.DataFrame) -> pd.Series:
 
 
 # --------------------------------------------------------------------------------------------------
-# The predictors: one row per question of the application's questionnaire.
+# The predictors: one row per question of the application's questionnaire. Each one was chosen with
+# three criteria:
+#   1. It is a known fall risk factor in older people (the reason is its `fall_relation`).
+#   2. The caregiver can answer it without clinical tests or measurements.
+#   3. It is not a consequence of the accident (no emergency care, no permanent injury), so the model
+#      cannot learn the outcome from the answers.
 # --------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Feature:
