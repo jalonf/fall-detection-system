@@ -1,75 +1,31 @@
-# Testing
+# Manual tests
 
-The system is checked at two levels:
+Manual tests are the checks a person carries out by hand on the running application, following the
+steps of each case and comparing what happens with the expected result. They cover what cannot be
+automated in a simple way:
 
-* an **automated test suite** (`tests/`, pytest) for the logic that runs without a camera or a
-  screen. It runs locally and in GitHub Actions on every push and pull request to `main`;
-* a **manual system test plan** (below) for the end-to-end flows that need a webcam, a screen and
-  a person in front of the camera.
+* **A real camera and a person in front of it.** Walking, sitting down, falling onto a mattress or
+  unplugging the webcam cannot be reproduced by a test without simulating the camera, the pose
+  model and the timing of the frames.
+* **The screens.** Whether a toast, a locked tab, a confirmation or an alert appears, and what it
+  says, has to be seen on the Qt interface.
+* **External services.** Whether the alert e-mail actually reaches the inbox, with its capture,
+  depends on a real Gmail account.
 
----
+For this reason the screens, the controllers, the video, fall-detection and alert threads and the
+pose extractor (`src/views/`, `src/navigation/`, `src/controllers/`, `src/threads/`,
+`src/ai/extractor.py`) are checked here and not by the automated tests of the other folders.
 
-## Automated tests
-
-### Running them
-
-```bash
-pip install -r requirements.txt          # pytest and pytest-cov are included
-pytest                                   # the whole suite (the saved-model tests import TensorFlow: the slowest part)
-pytest -m "not models"                   # without the saved-model tests (no TensorFlow import, ~1 s)
-pytest --cov --cov-report=html           # with the coverage report in htmlcov/index.html
-```
-
-The tests never touch `app.db`: `tests/conftest.py` points the application's database at an
-in-memory SQLite database before any test runs, and each database test gets fresh, empty tables.
-No test sends an e-mail: `smtplib.SMTP_SSL` is replaced by a mock in every notifier test.
-
-### What they cover
-
-| Folder | Kind | Tests | What is checked |
-|---|---|---:|---|
-| `tests/unit/` | Unit (pure logic, no Qt, camera or database) | 57 | Password rules and the 72-byte bcrypt limit; e-mail address format; monitoring strategy per risk level (and the HIGH fallback); required questions per questionnaire section; roles and `is_admin()`; fall hysteresis (`is_fall`); e-mail normalisation |
-| `tests/integration/` | Integration (in-memory SQLite) | 26 | `UserRepository`: bcrypt hash and salt, sign-in with right and wrong passwords, e-mails compared without case, duplicate e-mails and unknown roles rejected. `PatientRepository`: several patients per caregiver, fall counts, a caregiver cannot read or delete another caregiver's patient, deleting removes the falls. `FallRepository`: store a fall, mark it as notified, database failures |
-| `tests/models/` | Saved models (`-m models`) | 15 | Both GRU models load and return a probability in [0, 1] for windows of their length; a model for another window length or with two outputs is rejected. The Random Forest returns a valid level for a complete questionnaire, a frail profile scores higher than a healthy one, the questionnaire asks exactly the model's features, missing answers are rejected |
-| `tests/notifications/` | Notifications (SMTP mocked) | 12 | The alert e-mail is built (recipient, sender, subject, plain-text and HTML bodies), the capture is attached as JPEG, no attachment without a capture, `send()` returns `False` on SMTP and network errors and without credentials; the HTML template escapes user text |
-| **Total** | | **110** | All pass (Python 3.11, Windows 11 and Ubuntu in CI) |
-
-### Coverage
-
-Measured with `pytest --cov` (statement and branch coverage). The presentation layer
-(`src/views/`, `src/navigation/`, `src/main.py`) is left out of the measurement: Qt screens are
-checked by the manual system tests below.
-
-| Layer | Coverage |
-|---|---:|
-| Domain rules (`src/domain/`) | 100 % |
-| Repositories (`src/repositories/`) | 100 % |
-| Notifications (`src/notifications/`) | 100 % |
-| Fall and risk models (`src/ai/fall_model.py`, `src/ai/risk_assessor.py`) | 97 % |
-| Database models and connection (`src/database/`) | 87 % |
-| **Layers in the scope of the automated tests** | **97 %** |
-| Controllers (`src/controllers/`) | 0 % (manual tests) |
-| Video, fall-detection and alert threads, pose extractor (`src/threads/`, `src/ai/extractor.py`) | 0 % (manual tests) |
-| Others: DTOs, texts, colours, paths and `create_admin` (`src/dtos/`, `src/strings.py`, `src/palette.py`, `src/paths.py`, `src/create_admin.py`) | 73 % |
-| **All measured code** | **43 %** |
-
-The CI uploads the full report (`coverage.xml` and the HTML pages) as the `coverage-report`
-artifact of each run.
-
----
-
-## Manual system test plan
-
-These cases need the real application, a webcam and, for the e-mail cases, Gmail credentials in
-`.env`. Run them on the build to be delivered and fill in the **Actual result** column (✅ pass /
+Run the cases on the build to be delivered and fill in the **Actual result** column (✅ pass /
 ❌ fail, with a note when it fails).
 
 **Set-up.** Start from an empty database (with the application closed, delete `app.db`, `app.db-wal`
-and `app.db-shm`), run `python -m src.main`, and create
-one administrator with `python -m src.create_admin`. Have two test videos at hand: one with a fall
-and one without (for example from `data/fall_detection/raw/VideoDataset`).
+and `app.db-shm`), run `python -m src.main`, and create one administrator with
+`python -m src.create_admin`. Have two test videos at hand: one with a fall and one without (for
+example from `data/fall_detection/raw/VideoDataset`). The e-mail cases need `GMAIL_USER` and
+`GMAIL_APP_PASSWORD` in `.env`.
 
-### Sign-in and sign-up
+## Sign-in and sign-up
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
@@ -82,7 +38,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | AUTH-07 | Sign in with the administrator account. | The "Pruebas de detección" page opens with the "MODO PRUEBA" badge and the test-profile selector; there is no Patients page. | |
 | AUTH-08 | While the camera is running, sign out (Ctrl+Shift+Q). | Confirmation "¿Detener y cerrar sesión?"; after accepting, the camera stops and the sign-in screen shows "Sesión cerrada". | |
 
-### Patient management
+## Patient management
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
@@ -95,7 +51,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | PAT-07 | Delete a patient that has stored falls. | The confirmation says how many falls will be deleted; after accepting, toast "Paciente eliminado" and the patient is gone. | |
 | PAT-08 | Sign out and in again (the risk model stays in memory once a patient has been added in a session), rename `models/risk_model/risk_random_forest.joblib`, add a patient, then restore the file. | The patient is still added, with level HIGH (the strictest monitoring). | |
 
-### Live camera
+## Live camera
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
@@ -107,7 +63,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | CAM-06 | Simulate a fall onto a mattress in front of the camera. | Red alert "Caída detectada (NN%)" in under two seconds; status "Alerta de caída"; "Enterado" (Esc) acknowledges it. | |
 | CAM-07 | Stay on the floor after CAM-06 for a few seconds. | A single alert for the fall (hysteresis), not one per second. | |
 
-### Video file (administrator)
+## Video file (administrator)
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
@@ -117,7 +73,7 @@ and one without (for example from `data/fall_detection/raw/VideoDataset`).
 | VID-04 | Change the test profile to "Riesgo bajo" and start the camera. | The camera line shows 640 × 480 · 15 fps and the change applies from that start. | |
 | VID-05 | During VID-01, look at the pose analysis panel. | Skeleton, pose and model times, confidence and hip height are updated while the video plays. | |
 
-### Fall alert e-mail
+## Fall alert e-mail
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|

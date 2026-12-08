@@ -175,7 +175,7 @@ fall-detection-system/
 │   ├── fall_detection/     # GRU fall detectors (.keras)
 │   ├── pose/               # MediaPipe pose landmarker models (.task)
 │   └── risk_model/         # Patient risk-level model (Random Forest, .joblib)
-├── docs/                   # Evaluation plots of both models and the test plan (testing.md)
+├── docs/                   # Evaluation plots of both models
 ├── src/
 │   ├── main.py             # Entry point: logging, theme, database and the main window
 │   ├── create_admin.py     # Command that creates administrator (tester) accounts
@@ -199,7 +199,12 @@ fall-detection-system/
 │   └── risk_assessment/
 │       ├── build_risk_dataset_esde.py  # ESdE 2025 microdata → risk-assessment dataset (.csv)
 │       └── train_risk_model.py         # Trains and evaluates the Random Forest risk model
-├── tests/                  # Automated tests: unit, integration (in-memory SQLite), saved models, e-mail
+├── tests/
+│   ├── unit/               # Pure logic: domain rules and fall hysteresis
+│   ├── integration/        # Repositories against an in-memory SQLite database
+│   ├── models/             # Saved GRU and Random Forest models (pytest -m models)
+│   ├── notifications/      # Alert e-mail, with SMTP mocked
+│   └── manual/             # Manual tests: camera, screens and real e-mail (README.md)
 ├── .github/workflows/ci.yml  # CI: linter and tests on every push and pull request to main
 ├── pyproject.toml          # Configuration of Ruff, pytest and coverage
 └── requirements.txt        # Dependencies of the application, the training scripts and the tests
@@ -419,8 +424,9 @@ pytest --cov
 ```
 
 GitHub Actions installs the dependencies, runs the linter and then the test suite with its coverage
-report on every push and pull request to `main` (`.github/workflows/ci.yml`). What the tests cover,
-the coverage per layer and the manual system test plan are in [docs/testing.md](docs/testing.md).
+report on every push and pull request to `main` (`.github/workflows/ci.yml`). What cannot be
+automated in a simple way (camera, screens, real e-mail) is checked by hand with the cases in
+[tests/manual/README.md](tests/manual/README.md).
 
 ### Docstrings
 
