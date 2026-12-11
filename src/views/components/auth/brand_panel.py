@@ -1,13 +1,10 @@
 """Brand panel of the sign-in screens.
 
-One block, centred vertically like the form beside it: the logo and the application's name, the
-headline and one supporting line, then what the application does as a compact list. The project
-credit sits at the bottom. The panel says the same on sign-in and sign-up.
+It shows the logo and the name of the application, a title, a short text and a list of what the
+application does, with the project credit at the bottom. It is the same on sign-in and sign-up.
 
-Behind it, on the right, a large and faint MediaPipe Pose figure (33 landmarks and their
-connections) gives the screen its character. The figure fades out towards the text, so it is whole
-wherever it shows and never runs under a word; on narrow panels its left side fades into the text,
-on wide ones it shows almost whole. Everything is painted on the panel's own background and cached.
+On the right there is a large, faint MediaPipe pose figure (33 points and their connections). It
+fades out near the text, so it never goes under a word. The background is painted once and cached.
 """
 
 from __future__ import annotations
@@ -25,9 +22,9 @@ _PADDING_X = 48
 _PADDING_Y = 40
 _TEXT_WIDTH = 440
 _LOGO = 44
-_FADE = 48             # the figure goes from invisible to full strength over this width, right of the text
+_FADE = 48             # width (px) of the fade between the text and the figure
 
-# A relaxed standing pose in a 100 x 160 box, facing the viewer (the person's left is on the right).
+# A standing pose in a 100 x 160 box, looking at the viewer (their left is on the right)
 POSE_LANDMARKS: tuple[tuple[float, float], ...] = (
     (50.0, 12.0),                                    # 0 nose
     (52.2, 9.6), (53.8, 9.4), (55.4, 9.7),           # 1-3 left eye inner, eye, outer
@@ -59,11 +56,10 @@ _SMALL = set(range(1, 11)) | set(range(17, 23)) | set(range(29, 33))   # face, h
 
 
 def paint_background_figure(painter: QPainter, width: float, height: float, text_right: float) -> None:
-    """Paints the faint MediaPipe pose figure of the brand panel.
+    """Paints the faint pose figure of the brand panel.
 
-    The figure is about as tall as the panel, with the head near the top, standing right of the text
-    column. When there is little room there it moves left into the fade, so the panel's right edge
-    never crops its hand.
+    The figure is almost as tall as the panel and is placed to the right of the text. If there is
+    not much space it moves to the left, so its hand is never cut by the edge of the panel.
 
     Args:
         painter: Painter of the figure's transparent layer.
@@ -72,8 +68,8 @@ def paint_background_figure(painter: QPainter, width: float, height: float, text
         text_right: Right edge of the text column.
     """
     scale = height / 150.0
-    # Far enough right for the left hand (19 units left of the centre) to clear the fade, but never so far
-    # that the panel's edge crops the right hand (21.5 units right of it).
+    # Far enough to the right so the left hand is out of the fade, but not so far that the
+    # right hand is cut by the edge of the panel.
     centre_x = min(max(width * 0.80, text_right + _FADE + 19.0 * scale), width - 22.5 * scale)
     origin_x = centre_x - 50.0 * scale
     origin_y = height * 0.08 - 9.0 * scale
@@ -97,7 +93,7 @@ def paint_background_figure(painter: QPainter, width: float, height: float, text
 
 
 def fade_towards_text(painter: QPainter, width: float, height: float, text_right: float) -> None:
-    """Fades the layer out towards the text: invisible left of `text_right`, full strength `_FADE` px later.
+    """Fades the figure near the text: invisible before `text_right` and full after `_FADE` px.
 
     Args:
         painter: Painter of the figure's layer.
@@ -115,19 +111,19 @@ def fade_towards_text(painter: QPainter, width: float, height: float, text_right
 
 
 class _Logo(QWidget):
-    """The application's logo, 44 px."""
+    """Logo of the application (44 px)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setFixedSize(_LOGO, _LOGO)
 
     def paintEvent(self, event) -> None:
-        """Paints the logo, rendered for the screen's pixel ratio."""
+        """Paints the logo for the pixel ratio of the screen."""
         QPainter(self).drawPixmap(0, 0, icons.logo_pixmap(_LOGO, self.devicePixelRatioF()))
 
 
 def _brand() -> QHBoxLayout:
-    """The logo and the application's name."""
+    """Logo and name of the application."""
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(Space.S3)
@@ -138,7 +134,7 @@ def _brand() -> QHBoxLayout:
 
 
 def _feature(icon: str, title: str, detail: str) -> QHBoxLayout:
-    """One feature: its icon, a title and one line of detail."""
+    """One feature of the list: icon, title and a short description."""
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(Space.S4)
@@ -157,7 +153,7 @@ def _feature(icon: str, title: str, detail: str) -> QHBoxLayout:
 
 
 class BrandPanel(QWidget):
-    """Left half of the sign-in screens: the brand, the message, the features and the credit."""
+    """Left part of the sign-in screens: brand, message, features and credit."""
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
@@ -183,13 +179,13 @@ class BrandPanel(QWidget):
         for icon, title, detail in Brand.FEATURES:
             column.addSpacing(Space.S6)
             column.addLayout(_feature(icon, title, detail))
-        layout.addWidget(content)      # fills the width up to its maximum, so wrapped text gets its full height
+        layout.addWidget(content)      # uses all the width, so long text gets enough height
 
         layout.addStretch(3)
         layout.addWidget(make_label(Brand.FOOTER, "caption", "on-brand-muted"))
 
     def set_target_width(self, width: int) -> None:
-        """Fixes the panel's width (the sign-in screen gives it 45 % of the window).
+        """Sets the width of the panel (45 % of the window).
 
         Args:
             width: Width in pixels.
@@ -202,7 +198,7 @@ class BrandPanel(QWidget):
         return QSize(520, 720)
 
     def _text_right(self) -> int:
-        """Right edge of the longest line of text in the column, in panel coordinates."""
+        """Returns the right edge of the longest line of text (in panel coordinates)."""
         right = self._content.geometry().left()
         for label in self._content.findChildren(QLabel):
             flags = Qt.TextFlag.TextWordWrap.value if label.wordWrap() else 0
@@ -228,7 +224,7 @@ class BrandPanel(QWidget):
         return self._background
 
     def _figure_layer(self, dpr: float, text_right: int) -> QPixmap:
-        """The pose figure on a transparent layer, faded out towards the text."""
+        """Returns the pose figure on a transparent layer, faded near the text."""
         layer = QPixmap(max(1, round(self.width() * dpr)), max(1, round(self.height() * dpr)))
         layer.setDevicePixelRatio(dpr)
         layer.fill(Qt.GlobalColor.transparent)

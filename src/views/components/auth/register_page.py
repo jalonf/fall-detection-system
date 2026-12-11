@@ -1,11 +1,9 @@
-"""Sign-up page: the caregiver's account on one page, built like the sign-in page.
+"""Sign-up page: the caregiver's account, with the same layout as the sign-in page.
 
-Same column, heading, full-width primary button and labelled divider over a secondary button as the
-sign-in page, so moving between the two only changes the fields. Only the caregiver's account is
-created here; the people they look after are added afterwards, on the Patients page, each with their
-own health questionnaire.
+Only the caregiver's account is created here. The patients are added later on the Patients
+page, each one with their health questionnaire.
 
-The page scrolls when the window is too short for it; otherwise the column is centred.
+If the window is too short the page can be scrolled, otherwise the column is centred.
 """
 
 from __future__ import annotations
@@ -51,7 +49,7 @@ PHONE_CHARACTERS = r"\+?[\d\s.-]*"
 
 
 def _pair(first: QWidget, second: QWidget) -> QHBoxLayout:
-    """Two fields side by side, sharing the column's width."""
+    """Puts two fields side by side."""
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(Space.S4)
@@ -64,7 +62,7 @@ class RegisterPage(QWidget):
     """Sign-up form: name, phone, role, e-mail and password.
 
     Signals:
-        submitted(RegistrationData): The validated form.
+        submitted(RegistrationData): Data of the form (already validated).
         back_to_login_clicked: The user wants to go back to sign in.
     """
     submitted = Signal(RegistrationData)
@@ -99,7 +97,7 @@ class RegisterPage(QWidget):
         column.addSpacing(Space.S8)
 
         self.error = Callout("", "danger")
-        self._error_box = QWidget()             # the callout and its gap, shown together
+        self._error_box = QWidget()             # error box and the space under it
         error_layout = QVBoxLayout(self._error_box)
         error_layout.setContentsMargins(0, 0, 0, Space.S5)
         error_layout.addWidget(self.error)
@@ -160,7 +158,7 @@ class RegisterPage(QWidget):
 
     @staticmethod
     def _clear(field: FormField):
-        """Slot that removes `field`'s error as soon as the user changes it."""
+        """Removes the error of `field` when the user changes it."""
         @Slot()
         def clear(*_args) -> None:
             if field.has_error():
@@ -184,14 +182,14 @@ class RegisterPage(QWidget):
         self.submit.set_loading(busy, Register.CREATING)
 
     def is_busy(self) -> bool:
-        """True while a sign-up request is being handled."""
+        """True while the sign-up is being processed."""
         return self._busy
 
     def collect(self) -> RegistrationData:
-        """Builds the DTO sent to the controller from the validated form.
+        """Creates the DTO for the controller from the validated form.
 
         Returns:
-            The caregiver's account.
+            The data of the caregiver's account.
         """
         return RegistrationData(
             name=self.name.text().strip(),
@@ -202,12 +200,12 @@ class RegisterPage(QWidget):
         )
 
     def show_server_error(self, message: str, field: RegistrationField | None = None) -> None:
-        """The controller refused the sign-up: point at the field, or explain it in the callout.
+        """Shows the error of the controller under the field, or in the error box.
 
         Args:
-            message: What went wrong: shown under the rejected field, or in the callout when no
-                field is given.
-            field: The field the controller rejected, or None.
+            message: Error message. It is shown under the field, or in the error box if there
+                is no field.
+            field: Field with the error, or None.
         """
         self.set_busy(False)
         if field is RegistrationField.EMAIL:
@@ -223,7 +221,7 @@ class RegisterPage(QWidget):
             self.scroll.verticalScrollBar().setValue(0)
 
     def reset(self) -> None:
-        """Unlocks the form and clears every field and error."""
+        """Unlocks the form and clears all the fields and errors."""
         self.set_busy(False)
         self._error_box.hide()
         for edit in (self.name, self.phone, self.email, self.password, self.confirm):
@@ -238,7 +236,7 @@ class RegisterPage(QWidget):
 
     # ------------------------------------------------------------------ behaviour
     def _validate(self) -> list[tuple[FormField, QWidget]]:
-        """Marks every invalid field; returns (field, widget to focus) for each, top to bottom."""
+        """Marks the invalid fields and returns (field, widget to focus) for each one, in order."""
         errors: list[tuple[FormField, QWidget]] = []
 
         def fail(field: FormField, message: str, focus: QWidget | None = None) -> None:
@@ -274,19 +272,19 @@ class RegisterPage(QWidget):
         self.submitted.emit(self.collect())
 
     def _reveal(self, field: QWidget, focus: QWidget) -> None:
-        """Scrolls the field into view (when the page scrolls at all) and focuses it."""
+        """Scrolls to the field (if needed) and focuses it."""
         self.scroll.ensureWidgetVisible(field, 0, Space.S6)
         focus.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def resizeEvent(self, event) -> None:
-        """Lets the form grow a little on wide screens, like the sign-in page."""
+        """On wide screens the form is a bit bigger, like on the sign-in page."""
         super().resizeEvent(event)
         width = self.width()
         self._column_widget.setFixedWidth(max(COLUMN, min(COLUMN_MAX, round(width * 0.52))))
         self.heading.fit_to(width)
 
     def keyPressEvent(self, event) -> None:
-        """Enter presses the focused button, moves to the next field or, from the last one, submits."""
+        """Enter presses the focused button or goes to the next field (the last one submits)."""
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             event.accept()
             if self._busy:

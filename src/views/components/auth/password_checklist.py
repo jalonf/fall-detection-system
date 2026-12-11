@@ -16,7 +16,7 @@ _GAP = 4
 
 
 class PasswordChecklist(QWidget):
-    """The four password requirements, each ticked as soon as it is met."""
+    """The four password rules. Each one is ticked when it is met."""
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._met = dict.fromkeys((key for key, _ in Register.CHECKLIST), False)
@@ -26,15 +26,15 @@ class PasswordChecklist(QWidget):
 
     @staticmethod
     def requirements(password: str) -> dict[str, bool]:
-        """The shared rules (also used by `python -m src.create_admin`)."""
+        """Returns the rules (also used by `python -m src.create_admin`)."""
         return password_policy.requirements(password)
 
     @Slot(str)
     def set_password(self, password: str) -> None:
-        """Updates the ticks for the password being typed.
+        """Updates the ticks with the typed password.
 
         Args:
-            password: The text of the password field.
+            password: Text of the password field.
         """
         met = self.requirements(password)
         if met != self._met:
@@ -51,7 +51,7 @@ class PasswordChecklist(QWidget):
         return QSize(600, 2 * _ROW + _GAP)
 
     def paintEvent(self, event) -> None:
-        """Paints the 2 x 2 grid of requirements: tick or empty circle, and label."""
+        """Paints the rules in a 2 x 2 grid: a tick or an empty circle, and the text."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setFont(Type.font("caption"))
