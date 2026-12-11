@@ -1,4 +1,4 @@
-"""PatientSummary: one row of the Patients page, and one choice of the monitoring patient selector."""
+"""PatientSummary: a patient as shown in the Patients page and in the patient selector."""
 
 import datetime
 from dataclasses import dataclass
@@ -6,16 +6,16 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class PatientSummary:
-    """A caregiver's patient as the interface shows it.
+    """A patient with the data the interface shows.
 
     Attributes:
-        id: Database id of the patient (what the views send back to the controllers).
+        id: Id of the patient in the database.
         name: Full name.
         risk_level: "LOW", "MEDIUM" or "HIGH".
         medical_notes: Medical notes, or "".
         added_at: When the patient was added.
-        fall_count: Falls stored for the patient.
-        last_fall_at: When the latest stored fall happened, or None.
+        fall_count: Number of falls saved for the patient.
+        last_fall_at: Date of the last fall, or None.
     """
 
     id: int
