@@ -1,6 +1,6 @@
 """Tests of the saved GRU fall models.
 
-They load the real `.keras` files of the repository, so they need TensorFlow and take a few seconds.
+They load the real `.keras` files, so they need TensorFlow and take a few seconds.
 """
 
 import numpy as np
@@ -16,7 +16,7 @@ STRATEGIES = [LowRiskStrategy(), HighRiskStrategy()]
 
 @pytest.fixture(scope="module", params=STRATEGIES, ids=lambda strategy: f"{strategy.fps}fps")
 def loaded(request):
-    """Each saved GRU model, loaded once for the module, with the window length it was trained for."""
+    """Each saved GRU model (loaded once) with its window length."""
     strategy = request.param
     return load_fall_model(strategy.model_path, strategy.fps), strategy.fps
 
@@ -30,7 +30,7 @@ def test_model_returns_a_probability_for_a_zero_window(loaded):
 
 
 def test_model_returns_a_probability_for_random_poses(loaded):
-    """Random coordinates in [0, 1] (valid input, not realistic poses in metres) also give a probability in [0, 1]."""
+    """Random values in [0, 1] (valid input, but not real poses) also give a probability in [0, 1]."""
     predict, seq_len = loaded
     rng = np.random.default_rng(0)
     for _ in range(5):
@@ -46,13 +46,13 @@ def test_model_is_deterministic(loaded):
 
 
 def test_missing_model_file_raises(tmp_path):
-    """A model file that does not exist is reported as `FallModelError`, not as a Keras error."""
+    """A model file that does not exist raises `FallModelError`, not a Keras error."""
     with pytest.raises(FallModelError):
         load_fall_model(str(tmp_path / "missing.keras"), 15)
 
 
 def _save_tiny_model(path, seq_len, outputs):
-    """Saves a tiny untrained GRU that takes (seq_len, POSE_VALUES) windows and returns `outputs` values."""
+    """Saves a small untrained GRU with (seq_len, POSE_VALUES) input and `outputs` outputs."""
     import tensorflow as tf
 
     model = tf.keras.Sequential([

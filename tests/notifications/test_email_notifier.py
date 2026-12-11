@@ -1,6 +1,6 @@
-"""Tests of the fall-alert e-mail, with the SMTP server mocked.
+"""Tests of the fall alert e-mail, with a mock of the SMTP server.
 
-No test connects to Gmail: `smtplib.SMTP_SSL` is replaced by a mock in every test.
+No test connects to Gmail, because `smtplib.SMTP_SSL` is replaced by a mock.
 """
 
 import smtplib
@@ -22,10 +22,10 @@ ALERT = FallAlert(patient_name="María", medical_notes="Vértigo", probability=0
 
 @pytest.fixture
 def smtp(monkeypatch):
-    """Gmail credentials set and `SMTP_SSL` mocked.
+    """Sets the Gmail credentials and replaces `SMTP_SSL` with a mock.
 
     Returns:
-        `open`: the mocked `SMTP_SSL` class; `conn`: the connection it gives inside the `with`.
+        `open`: the mock of the `SMTP_SSL` class, and `conn`: the connection used inside the `with`.
     """
     monkeypatch.setenv("GMAIL_USER", "alerts@example.com")
     monkeypatch.setenv("GMAIL_APP_PASSWORD", "app-password")
@@ -40,7 +40,7 @@ def _sent_message(smtp):
 
 
 def test_send_builds_and_sends_the_message(smtp):
-    """The e-mail goes to the caregiver, from the Gmail account, through Gmail over TLS."""
+    """The e-mail is sent to the caregiver from the Gmail account, using TLS."""
     assert EmailNotifier("ana@example.com").send(ALERT) is True
 
     smtp.open.assert_called_once_with(email_notifier.SMTP_HOST, email_notifier.SMTP_PORT,
@@ -53,7 +53,7 @@ def test_send_builds_and_sends_the_message(smtp):
 
 
 def test_message_has_plain_text_and_html_bodies(smtp):
-    """The message carries a plain-text and an HTML body with the fall details."""
+    """The message has a text version and an HTML version with the fall details."""
     EmailNotifier("ana@example.com").send(ALERT)
     msg = _sent_message(smtp)
     plain = msg.get_body(preferencelist=("plain",)).get_content()
@@ -65,7 +65,7 @@ def test_message_has_plain_text_and_html_bodies(smtp):
 
 
 def test_capture_is_attached_as_jpeg(smtp):
-    """The capture of the fall is attached as a JPEG image, byte for byte."""
+    """The capture of the fall is attached as a JPEG image, with the same bytes."""
     EmailNotifier("ana@example.com").send(ALERT)
     attachments = list(_sent_message(smtp).iter_attachments())
     assert len(attachments) == 1
@@ -89,7 +89,7 @@ def test_no_attachment_without_a_capture(smtp):
     ids=["auth", "disconnected", "network"],
 )
 def test_smtp_error_returns_false(smtp, error):
-    """An SMTP or network error is not raised: `send` returns False."""
+    """An SMTP or network error is not raised and `send` returns False."""
     smtp.conn.send_message.side_effect = error
     assert EmailNotifier("ana@example.com").send(ALERT) is False
 

@@ -31,7 +31,7 @@ def test_each_level_gets_its_camera_settings_and_model(level, cls, width, height
 
 
 def test_level_is_case_insensitive():
-    """The level is matched without case, so "low" is LOW."""
+    """Upper or lower case does not matter, so "low" is LOW."""
     assert isinstance(strategy_for("low"), LowRiskStrategy)
     assert isinstance(strategy_for("Medium"), MediumRiskStrategy)
 

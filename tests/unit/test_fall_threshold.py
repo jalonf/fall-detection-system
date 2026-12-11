@@ -13,7 +13,7 @@ from src.ai.fall_model import FALL_OFF, FALL_ON, is_fall
         (FALL_ON, False, True),           # the start threshold itself starts a fall
         (1.0, False, True),
         (1.0, True, True),
-        (FALL_ON - 0.01, True, True),     # a fall goes on between both thresholds...
+        (FALL_ON - 0.01, True, True),     # a fall continues between the two thresholds...
         (FALL_OFF, True, True),           # ...and at the end threshold itself
         (FALL_OFF - 0.01, True, False),   # it ends below FALL_OFF
         (0.0, True, False),
@@ -30,7 +30,7 @@ def test_thresholds_leave_a_hysteresis_band():
 
 
 def test_a_hovering_probability_is_a_single_fall():
-    """A probability that hovers between the thresholds after a fall starts never splits it."""
+    """A probability that moves between the thresholds after a fall starts does not split it."""
     was_fall = False
     starts = 0
     for probability in [0.2, 0.65, 0.55, 0.45, 0.58, 0.41, 0.3, 0.2]:

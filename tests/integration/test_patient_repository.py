@@ -26,7 +26,7 @@ def luis(make_user):
 
 
 def test_create_patient(repo, ana):
-    """A new patient is linked to the caregiver with its risk level, and the notes are trimmed."""
+    """A new patient is linked to the caregiver with its risk level, and the notes have no extra spaces."""
     patient = repo.create_patient(ana, "María", "MEDIUM", medical_notes="  vértigo  ")
     assert patient is not None
     stored = Patient.get_by_id(patient.id)
@@ -69,7 +69,7 @@ def test_a_caregiver_can_have_several_patients(repo, ana, make_patient):
 
 
 def test_summaries_count_the_falls_of_each_patient(repo, ana, make_patient, make_fall):
-    """Each summary carries its number of stored falls and the latest one; patients without falls are listed."""
+    """Each summary has the number of falls and the last one. Patients without falls are also listed."""
     maria = make_patient(ana, "María")
     make_patient(ana, "José", "LOW")
     make_fall(maria, 0.8)
@@ -83,7 +83,7 @@ def test_summaries_count_the_falls_of_each_patient(repo, ana, make_patient, make
 
 
 def test_a_caregiver_only_lists_their_own_patients(repo, ana, luis, make_patient):
-    """The patient list of a caregiver never includes another caregiver's patients."""
+    """The list of a caregiver never has the patients of another caregiver."""
     make_patient(ana, "María")
     make_patient(luis, "Pedro", "LOW")
     assert [summary.name for summary in repo.get_summaries(ana)] == ["María"]
@@ -91,14 +91,14 @@ def test_a_caregiver_only_lists_their_own_patients(repo, ana, luis, make_patient
 
 
 def test_a_caregiver_cannot_read_another_caregivers_patient(repo, ana, luis, make_patient):
-    """Reading someone else's patient by id returns None, as if it did not exist."""
+    """Reading the patient of another caregiver returns None, as if it did not exist."""
     pedro = make_patient(luis, "Pedro", "LOW")
     assert repo.get_patient(pedro.id, ana) is None
     assert repo.get_patient(pedro.id, luis) == pedro
 
 
 def test_a_caregiver_cannot_delete_another_caregivers_patient(repo, ana, luis, make_patient):
-    """Deleting someone else's patient fails and leaves it untouched."""
+    """Deleting the patient of another caregiver fails and the patient is not changed."""
     pedro = make_patient(luis, "Pedro", "LOW")
     assert repo.delete_patient(pedro.id, ana) is False
     assert Patient.get_or_none(Patient.id == pedro.id) is not None
@@ -110,7 +110,7 @@ def test_delete_a_missing_patient(repo, ana):
 
 
 def test_delete_removes_the_patient_and_their_falls(repo, ana, make_patient, make_fall):
-    """Deleting a patient also deletes their stored falls, and only theirs."""
+    """Deleting a patient also deletes their falls, and only theirs."""
     maria = make_patient(ana, "María")
     jose = make_patient(ana, "José", "LOW")
     make_fall(maria, 0.8)

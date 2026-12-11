@@ -13,7 +13,7 @@ pytestmark = pytest.mark.models
 
 
 def _answers(pick) -> dict[str, float]:
-    """A complete questionnaire: `pick` chooses the answer of each question (first or last option)."""
+    """Returns a complete questionnaire: `pick` chooses the answer of each question (first or last)."""
     answers = {}
     for question in q.QUESTIONS:
         if question.kind == q.CHOICE:
@@ -31,12 +31,12 @@ FRAIL = _answers(max)     # oldest, cannot do any activity, every condition...
 
 @pytest.fixture(scope="module")
 def assessor():
-    """One assessor for the module (the model file is read the first time it is used)."""
+    """One assessor for all the tests (the model is read the first time it is used)."""
     return RiskAssessor()
 
 
 def test_questionnaire_asks_exactly_what_the_model_needs():
-    """The questionnaire's keys are the saved model's features, no more and no fewer."""
+    """The questions of the questionnaire are exactly the features of the saved model."""
     saved = joblib.load(RISK_MODEL)
     assert {question.key for question in q.QUESTIONS} == set(saved["features"])
     assert saved["levels"] == list(RISK_LEVELS)
@@ -60,7 +60,7 @@ def test_a_frail_patient_has_a_higher_risk_than_a_healthy_one(assessor):
 
 
 def test_answer_order_does_not_matter(assessor):
-    """The answers are reordered to the model's columns, so the order they come in does not matter."""
+    """The answers are put in the order of the model columns, so their order does not matter."""
     reversed_answers = dict(reversed(list(FRAIL.items())))
     shuffled, ordered = assessor.assess(reversed_answers), assessor.assess(FRAIL)
     assert shuffled.level == ordered.level
