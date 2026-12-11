@@ -1,7 +1,7 @@
-"""Image helpers for the video thread: drawing, face blur and Qt conversion.
+"""Image functions for the video thread: drawing, face blur and conversion to Qt.
 
-All the functions work on BGR NumPy frames (OpenCV format). The drawing ones modify the
-frame they receive instead of returning a copy.
+They all work with BGR NumPy frames (OpenCV format). The drawing functions change the frame
+they receive instead of returning a copy.
 """
 
 import logging
@@ -19,10 +19,9 @@ logger = logging.getLogger(__name__)
 
 @cache
 def _mediapipe_drawing() -> tuple[Any, Any, Any]:
-    """MediaPipe's landmark protos, drawing helpers and pose connections.
+    """Returns the MediaPipe drawing helpers and pose connections.
 
-    Imported the first time a skeleton is drawn (in the video thread, after the extractor has imported
-    MediaPipe), never when the application starts.
+    They are imported the first time a skeleton is drawn, not when the application starts.
     """
     from mediapipe.framework.formats import landmark_pb2
     from mediapipe.python.solutions import drawing_utils, pose
@@ -33,14 +32,14 @@ FALL_COLOR = (0, 0, 255)
 OK_COLOR = (0, 255, 127)
 WHITE = (255, 255, 255)
 
-MIN_VISIBILITY = 0.3   # landmarks less visible than this are ignored when measuring the person
-FACE_LANDMARKS = 11    # MediaPipe landmarks 0-10: nose, eyes, ears and mouth
-FACE_BLUR_PX = 8       # the face is shrunk to this many pixels across before being enlarged back
-MIN_FACE_PX = 8        # faces smaller than this (far away) are not worth blurring
+MIN_VISIBILITY = 0.3   # points with less visibility are not used for the person's box
+FACE_LANDMARKS = 11    # MediaPipe points 0-10: nose, eyes, ears and mouth
+FACE_BLUR_PX = 8       # the face is reduced to this size and then enlarged again (pixelated)
+MIN_FACE_PX = 8        # smaller faces (far away) are not blurred
 
 
 def person_bounds(landmarks, width: int, height: int, margin: int = 0):
-    """Box (x1, y1, x2, y2) around the visible landmarks plus `margin` pixels, or None."""
+    """Returns the box (x1, y1, x2, y2) around the visible points plus `margin`, or None."""
     visible = [lm for lm in landmarks if lm.visibility > MIN_VISIBILITY]
     if not visible:
         return None
@@ -56,12 +55,12 @@ def person_bounds(landmarks, width: int, height: int, margin: int = 0):
 
 
 def censor_face(frame, landmarks) -> None:
-    """Blurs the face area so neither the screen nor the stored capture shows it."""
+    """Blurs the face so it is not shown on screen or in the capture."""
     height, width, _ = frame.shape
     xs = [int(lm.x * width) for lm in landmarks[:FACE_LANDMARKS]]
     ys = [int(lm.y * height) for lm in landmarks[:FACE_LANDMARKS]]
 
-    # Face box plus some margin; more room above, to cover the forehead and hair.
+    # Box of the face with some margin (more on top, for the forehead and hair)
     margin_x = int((max(xs) - min(xs)) * 0.4)
     margin_y = int((max(ys) - min(ys)) * 0.5)
     x1, x2 = max(0, min(xs) - margin_x), min(width, max(xs) + margin_x)
@@ -70,8 +69,8 @@ def censor_face(frame, landmarks) -> None:
     if min(face_w, face_h) < MIN_FACE_PX:
         return
 
-    # Shrunk to a few pixels (averaging them) and enlarged back: as unrecognizable as a large
-    # Gaussian blur, but its cost does not grow with the face (a close face took over 100 ms).
+    # Reduce and enlarge the face (pixelate). It hides the face as well as a big Gaussian blur
+    # but is much faster when the face is close to the camera.
     scale = FACE_BLUR_PX / max(face_w, face_h)
     tiny = cv2.resize(frame[y1:y2, x1:x2], (max(1, round(face_w * scale)), max(1, round(face_h * scale))),
                       interpolation=cv2.INTER_AREA)
@@ -79,7 +78,7 @@ def censor_face(frame, landmarks) -> None:
 
 
 def draw_person_box(frame, box, is_fall: bool) -> None:
-    """Thin rectangle with thick corners and a label: green 'PERSONA', red 'ALERTA'."""
+    """Draws a box around the person with a label: green 'PERSONA' or red 'ALERTA'."""
     x1, y1, x2, y2 = box
     color, label, thickness = (FALL_COLOR, Video.FALL, 3) if is_fall else (OK_COLOR, Video.PERSON, 2)
 
@@ -90,7 +89,7 @@ def draw_person_box(frame, box, is_fall: bool) -> None:
             cv2.line(frame, (x, y), (x + dx, y), color, thickness, cv2.LINE_AA)
             cv2.line(frame, (x, y), (x, y + dy), color, thickness, cv2.LINE_AA)
 
-    # Label on a filled tag above the box (kept inside the frame).
+    # Label above the box (inside the image)
     text_w, text_h = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, thickness - 1)[0]
     text_y = max(y1 - 6, text_h + 6)
     cv2.rectangle(frame, (x1, text_y - text_h - 4), (x1 + text_w, text_y + 2), color, -1)
@@ -101,7 +100,7 @@ def draw_person_box(frame, box, is_fall: bool) -> None:
 
 
 def draw_skeleton(image, landmarks, color, size: int) -> None:
-    """Draws the pose connections in white and the joints in `color` (`size` = line/dot size)."""
+    """Draws the skeleton lines in white and the joints in `color`."""
     pb2, mp_drawing, mp_pose = _mediapipe_drawing()
     landmark_list = pb2.NormalizedLandmarkList(landmark=[
         pb2.NormalizedLandmark(x=lm.x, y=lm.y, z=lm.z, visibility=lm.visibility)
@@ -117,17 +116,16 @@ def draw_skeleton(image, landmarks, color, size: int) -> None:
 def to_qimage(bgr) -> QImage:
     """Converts a BGR array to a QImage.
 
-    Qt reads BGR directly (`Format_BGR888`), so there is no colour conversion. `.copy()`
-    detaches the image from the NumPy buffer, which is freed as soon as the video thread moves on
-    to the next frame.
+    Qt can read BGR directly, so no colour conversion is needed. `.copy()` makes the QImage
+    independent of the NumPy array, which is reused for the next frame.
 
     Args:
-        bgr: Image (H, W, 3), possibly a non-contiguous crop.
+        bgr: Image (H, W, 3), it can be a crop.
 
     Returns:
-        An independent QImage.
+        A QImage with its own copy of the data.
     """
-    bgr = np.ascontiguousarray(bgr)   # a crop is a view with gaps between rows
+    bgr = np.ascontiguousarray(bgr)   # a crop is not contiguous in memory
     height, width, _ = bgr.shape
     return QImage(bgr.data, width, height, bgr.strides[0], QImage.Format.Format_BGR888).copy()
 
