@@ -28,3 +28,7 @@ app.db*
 .coverage.*
 coverage.xml
 htmlcov/
+
+# PyInstaller (Vigia.spec is versioned)
+build/
+dist/
