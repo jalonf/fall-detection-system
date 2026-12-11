@@ -20,14 +20,14 @@ or **Fail**; when a case fails, add a short note of what happened.
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| AUTH-01 | Sign up as "Familiar / Cuidador" with valid data and a strong password. | Toast "Cuenta creada"; the dashboard opens on the Patients page; the "En directo" tab is locked ("Añade antes un paciente"). | |
-| AUTH-02 | Sign up again with the same e-mail written in upper case. | The e-mail field says "Este correo ya está registrado."; no second account is created. | |
-| AUTH-03 | On sign-up, type a password without a number or a symbol. | The checklist shows the missing rules and the form says "La contraseña no cumple todos los requisitos."; it is not sent. | |
-| AUTH-04 | On sign-up, type two different passwords. | "Las contraseñas no coinciden."; the form is not sent. | |
-| AUTH-05 | Sign in with the account of AUTH-01, e-mail in mixed case. | Toast "Sesión iniciada"; the caregiver's dashboard opens. | |
-| AUTH-06 | Sign in with a wrong password. | "Correo o contraseña incorrectos. Inténtalo de nuevo."; the sign-in screen stays. | |
-| AUTH-07 | Sign in with the administrator account. | The "Pruebas de detección" page opens with the "MODO PRUEBA" badge and the test-profile selector; there is no Patients page. | |
-| AUTH-08 | While the camera is running, sign out (Ctrl+Shift+Q). | Confirmation "¿Detener y cerrar sesión?"; after accepting, the camera stops and the sign-in screen shows "Sesión cerrada". | |
+| AUTH-01 | Sign up as "Familiar / Cuidador" with valid data and a strong password. | Toast "Cuenta creada"; the dashboard opens on the Patients page; the "En directo" tab is locked ("Añade antes un paciente"). |**Pass**|
+| AUTH-02 | Sign up again with the same e-mail written in upper case. | The e-mail field says "Este correo ya está registrado."; no second account is created. |**Pass**|
+| AUTH-03 | On sign-up, type a password without a number or a symbol. | The checklist shows the missing rules and the form says "La contraseña no cumple todos los requisitos."; it is not sent. |**Pass**|
+| AUTH-04 | On sign-up, type two different passwords. | "Las contraseñas no coinciden."; the form is not sent. |**Pass**|
+| AUTH-05 | Sign in with the account of AUTH-01, e-mail in mixed case. | Toast "Sesión iniciada"; the caregiver's dashboard opens. |**Pass**|
+| AUTH-06 | Sign in with a wrong password. | "Correo o contraseña incorrectos. Inténtalo de nuevo."; the sign-in screen stays. |**Pass**|
+| AUTH-07 | Sign in with the administrator account. | The "Pruebas de detección" page opens with the "MODO PRUEBA" badge and the test-profile selector; there is no Patients page. |**Pass**|
+| AUTH-08 | While the camera is running, sign out (Ctrl+Shift+Q). | Confirmation "¿Detener y cerrar sesión?"; after accepting, the camera stops and the sign-in screen shows "Sesión cerrada". |**Pass**|
 
 ## Patient management
 
