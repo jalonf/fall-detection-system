@@ -1,20 +1,19 @@
-"""Evaluates and trains the two GRU fall-detection models (15 and 30 FPS).
+"""Evaluates and trains the two GRU fall detection models (15 and 30 FPS).
 
-The evaluation is by subject: the people recorded are split into 5 groups (StratifiedGroupKFold)
-and each group is predicted by a model trained without any of its videos, so no window of a test
-person (nor the window of the same video that overlaps it) is ever seen in training. Two
-kinds of results are logged, as the mean and standard deviation over the 5 groups:
+The evaluation is done by subject: the people are split into 5 groups (StratifiedGroupKFold) and
+each group is predicted by a model trained without its videos, so a test person is never seen in
+training. The mean and standard deviation of the 5 groups are logged for:
 
-- Windows: accuracy, precision, recall, F1 (threshold 0.5) and ROC AUC of every one-second window.
-- Videos, as the application decides: every test video is replayed one pose at a time through the
-  model with the application's hysteresis. A fall video is detected if it raises an alarm; a
-  normal-activity video that raises one is a false alarm.
+- Windows: accuracy, precision, recall, F1 (threshold 0.5) and ROC AUC of each one-second window.
+- Videos, like the application: each test video is passed pose by pose through the model with the
+  hysteresis of the application. A fall video is detected if it raises an alarm, and a normal
+  video that raises one is a false alarm.
 
-The pooled confusion matrices go to `docs/<mode>/`. Then the final model is trained with every
-subject but a fifth of them, kept apart for early stopping, and saved in `models/fall_detection/`.
+The confusion matrices are saved in `docs/<mode>/`. Then the final model is trained with all the
+subjects except a fifth, used for early stopping, and saved in `models/fall_detection/`.
 
     python -m training.fall_detection.train_fall_model                  # evaluate and train
-    python -m training.fall_detection.train_fall_model --evaluate-only  # evaluate, keep the models
+    python -m training.fall_detection.train_fall_model --evaluate-only  # only evaluate
 """
 
 import os
@@ -28,7 +27,7 @@ from pathlib import Path
 
 import matplotlib
 
-matplotlib.use("Agg")   # files only, no window
+matplotlib.use("Agg")   # save the images without opening a window
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -53,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 SEED = 42
 FOLDS = 5                     # groups of subjects of the evaluation
-VALIDATION_SUBJECTS = 0.2     # share of the training subjects kept apart for early stopping
+VALIDATION_SUBJECTS = 0.2     # part of the training subjects used for early stopping
 EPOCHS, BATCH_SIZE, PATIENCE = 20, 32, 4
 
 MODES = (
@@ -64,7 +63,7 @@ MODES = (
 
 
 def load_dataset(folder: Path) -> list[np.ndarray]:
-    """The windows (X), their labels (y), and the subject and video each window comes from."""
+    """Returns the windows (X), their labels (y), and the subject and video of each window."""
     try:
         return [np.load(folder / f"{name}_data.npy") for name in ("X", "y", "subject", "video")]
     except FileNotFoundError as err:
@@ -74,7 +73,7 @@ def load_dataset(folder: Path) -> list[np.ndarray]:
 
 
 def build_model(seq_len: int) -> tf.keras.Model:
-    """The GRU: one second of poses in, the probability of a fall out."""
+    """Creates the GRU: the input is one second of poses and the output the probability of a fall."""
     model = models.Sequential([
         layers.Input(shape=(seq_len, POSE_VALUES)),
         layers.GRU(64),
@@ -88,9 +87,9 @@ def build_model(seq_len: int) -> tf.keras.Model:
 
 def fit(model: tf.keras.Model, X: np.ndarray, y: np.ndarray, subjects: np.ndarray, seed: int,
         checkpoint: Path | None = None) -> None:
-    """Trains with a fifth of the subjects kept apart for early stopping, keeping the best weights.
+    """Trains the model, using a fifth of the subjects for early stopping (keeps the best weights).
 
-    With `checkpoint`, the best model is also saved to that file.
+    If `checkpoint` is given, the best model is also saved in that file.
     """
     splitter = GroupShuffleSplit(n_splits=1, test_size=VALIDATION_SUBJECTS, random_state=seed)
     train, validation = next(splitter.split(X, groups=subjects))
@@ -103,7 +102,7 @@ def fit(model: tf.keras.Model, X: np.ndarray, y: np.ndarray, subjects: np.ndarra
 
 
 def count_alarms(probabilities: np.ndarray) -> int:
-    """The alarms the application would raise for these consecutive probabilities (with its hysteresis)."""
+    """Counts the alarms the application would raise for these probabilities (with hysteresis)."""
     alarms, falling = 0, False
     for probability in probabilities:
         now = is_fall(float(probability), falling)
@@ -113,10 +112,10 @@ def count_alarms(probabilities: np.ndarray) -> int:
 
 
 def video_alarms(model: tf.keras.Model, X: np.ndarray, videos: np.ndarray, seq_len: int) -> dict[int, int]:
-    """Replays every video one pose at a time, as the application does, and counts its alarms.
+    """Passes each video pose by pose through the model, like the application, and counts the alarms.
 
-    The pose sequence of each video is rebuilt from its windows, which start every half second (the
-    step of `build_fall_dataset.window_step`) and are stored in time order.
+    The poses of each video are rebuilt from its windows, which start every half second
+    (`build_fall_dataset.window_step`) and are saved in time order.
     """
     step = (seq_len + 1) // 2
     sequences: dict[int, np.ndarray] = {}
@@ -136,7 +135,7 @@ def video_alarms(model: tf.keras.Model, X: np.ndarray, videos: np.ndarray, seq_l
 
 def evaluate_by_subject(X: np.ndarray, y: np.ndarray, subjects: np.ndarray, videos: np.ndarray, seq_len: int,
                         mode: str) -> None:
-    """Cross-validation by subject: every window and video is predicted by a model that never saw that person."""
+    """Cross-validation by subject: each window and video is predicted by a model that has not seen that person."""
     folds = StratifiedGroupKFold(n_splits=FOLDS, shuffle=True, random_state=SEED)
     per_fold = []
     window_true, window_pred, video_true, video_alarm = [], [], [], []
@@ -150,7 +149,7 @@ def evaluate_by_subject(X: np.ndarray, y: np.ndarray, subjects: np.ndarray, vide
         probability = model.predict(X[test], verbose=0).ravel()
         truth, prediction = y[test].astype(int), (probability >= 0.5).astype(int)
 
-        # Videos, as the application decides
+        # Videos, like the application
         alarms = video_alarms(model, X[test], videos[test], seq_len)
         label = dict(zip(videos[test].tolist(), truth.tolist()))
         raised = np.array([count > 0 for count in alarms.values()])
@@ -178,7 +177,7 @@ def evaluate_by_subject(X: np.ndarray, y: np.ndarray, subjects: np.ndarray, vide
         values = [scores[name] for scores in per_fold]
         logger.info("[%s] %-17s %.3f ± %.3f", mode, name, np.mean(values), np.std(values))
 
-    # Pooled confusion matrices: windows (at 0.5) and videos (as the application).
+    # Confusion matrices of all the groups: windows (threshold 0.5) and videos (like the application)
     _, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
     for ax, true, predicted, title in ((ax1, window_true, window_pred, "Windows, unseen subjects"),
                                        (ax2, video_true, video_alarm, "Videos, with the app's alarm")):
@@ -199,7 +198,7 @@ def train_final_model(X: np.ndarray, y: np.ndarray, subjects: np.ndarray, seq_le
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Evaluates both models by subject and, unless --evaluate-only, trains and saves them."""
+    """Evaluates both models by subject and, without --evaluate-only, trains and saves them."""
     parser = argparse.ArgumentParser(prog="python -m training.fall_detection.train_fall_model")
     parser.add_argument("--evaluate-only", action="store_true", help="evaluate by subject and keep the saved models")
     args = parser.parse_args(argv)

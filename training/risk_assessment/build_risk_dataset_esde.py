@@ -1,8 +1,8 @@
-"""Builds the risk-assessment dataset from the ESdE 2025 health survey (INE).
+"""Builds the risk assessment dataset from the ESdE 2025 health survey (INE).
 
-It keeps the respondents aged 65+, computes the predictors the application asks in its
-questionnaire and three proxy targets (the model learns `y_accident_home`, an accident at home), and
-writes the CSV with its dictionary to `data/risk_assessment/processed/`.
+It keeps the people aged 65 or more, calculates the predictors of the application's questionnaire
+and three targets (the model learns `y_accident_home`, an accident at home), and saves the CSV and
+its dictionary in `data/risk_assessment/processed/`.
 
     python -m training.risk_assessment.build_risk_dataset_esde
 """
@@ -18,7 +18,7 @@ import pandas as pd
 
 from src.paths import ESDE_ZIP, RISK_PROCESSED_DIR
 
-# Configure clean logging format
+# Simple log format
 logging.basicConfig(
     level=logging.INFO,
     format="[%(levelname)s] %(message)s"
@@ -27,12 +27,12 @@ logger = logging.getLogger(__name__)
 
 TAB_FILE = "ESdEadulto_2025.tab"   # microdata file inside the INE zip
 MIN_AGE = 65
-NO_ANSWER = 9                      # INE code for "No contesta" in the single-digit variables
+NO_ANSWER = 9                      # INE code for "No contesta" (no answer)
 
 
 # --------------------------------------------------------------------------------------------------
-# Recoding helpers. The INE codes are 1 = yes / 2 = no, or 1..4 for "how much difficulty".
-# Each helper returns NaN for "no answer", which is handled later (see `fill_missing`).
+# Functions to change the INE codes (1 = yes / 2 = no, or 1..4 for the level of difficulty).
+# They return NaN for "no answer", which is filled later (see `build_dataset`).
 # --------------------------------------------------------------------------------------------------
 def yes_no(answers: pd.Series) -> pd.Series:
     """1 = yes, 2 = no -> 1 / 0."""
@@ -45,9 +45,9 @@ def difficulty(answers: pd.Series) -> pd.Series:
 
 
 def condition(df: pd.DataFrame, number: int) -> pd.Series:
-    """Whether the person suffered disease `number` of block C5 in the last 12 months (1 / 0).
+    """Returns 1 if the person had disease `number` of block C5 in the last 12 months, otherwise 0.
 
-    C5b ("last 12 months") is only asked when C5a ("ever") is yes, so a "no" in C5a means 0.
+    C5b ("last 12 months") is only asked if C5a ("ever") is yes, so a "no" in C5a means 0.
     """
     last_year, ever = df[f"C5b_{number}"], df[f"C5a_{number}"]
     result = yes_no(last_year)
@@ -65,7 +65,7 @@ def any_of(*answers: pd.Series) -> pd.Series:
 
 
 def takes_medicine(answers: pd.Series) -> pd.Series:
-    """Medicines of the last two weeks (K3_*a). The question is left blank when the person took none -> 0."""
+    """Medicines of the last two weeks (K3_*a). If the person took none the answer is blank -> 0."""
     return yes_no(answers).where(answers.notna(), 0.0)
 
 
@@ -76,24 +76,23 @@ def prescribed_medicine_types(df: pd.DataFrame) -> pd.Series:
 
 
 # --------------------------------------------------------------------------------------------------
-# The predictors: one row per question of the application's questionnaire. Each one was chosen with
-# three criteria:
-#   1. It is a known fall risk factor in older people (the reason is its `fall_relation`).
-#   2. The caregiver can answer it without clinical tests or measurements.
-#   3. It is not a consequence of the accident (no emergency care, no permanent injury), so the model
-#      cannot learn the outcome from the answers.
+# The predictors: one for each question of the questionnaire. They were chosen because:
+#   1. They are known fall risk factors in older people (see `fall_relation`).
+#   2. The caregiver can answer them without medical tests.
+#   3. They are not a consequence of the accident (no emergency care, no injuries), so the model
+#      cannot learn the result from the answers.
 # --------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Feature:
-    """One column of the dataset and how it is computed from the survey.
+    """One column of the dataset and how it is calculated from the survey.
 
     Attributes:
         name: Column of the CSV.
-        source: ESdE variable(s) it is computed from.
+        source: ESdE variable(s) used.
         description: What is asked.
         coding: Meaning of the values.
         fall_relation: Why it is related to falls.
-        build: Computes the column from the raw ESdE table.
+        build: Function that calculates the column from the ESdE table.
     """
     name: str
     source: str
@@ -210,8 +209,8 @@ PREDICTOR_COLUMNS = [feature.name for feature in FEATURES]
 
 
 # --------------------------------------------------------------------------------------------------
-# The targets: what the model has to predict. The ESdE has no question about falls, so they are
-# proxies; the model learns y_accident_home, the others are other proxies the survey allows.
+# The targets: what the model has to predict. The ESdE has no question about falls, so similar
+# variables are used. The model learns y_accident_home.
 # --------------------------------------------------------------------------------------------------
 TARGETS = [
     ("y_accident_home", "D1_2",
@@ -224,13 +223,13 @@ TARGETS = [
 ]
 TARGET_COLUMNS = [name for name, *_ in TARGETS]
 
-WEIGHT_COLUMN = "sample_weight"   # FACTORADULTO: how many people of the population each respondent represents
+WEIGHT_COLUMN = "sample_weight"   # FACTORADULTO: number of people each respondent represents
 DATASET_FILE = RISK_PROCESSED_DIR / "risk_dataset_esde2025.csv"
 DICTIONARY_FILE = RISK_PROCESSED_DIR / "risk_dataset_esde2025_dictionary.csv"
 
 
 def build_targets(df: pd.DataFrame) -> pd.DataFrame:
-    """The fall-related outcomes that the ESdE does contain; NaN when an answer they need is unknown."""
+    """Returns the targets related to falls that are in the ESdE (NaN if an answer is missing)."""
     home = yes_no(df["D1_2"])
     accident = any_of(home, yes_no(df["D1_3"]))
     sequelae = condition(df, 33)                     # permanent injury caused by an accident
@@ -242,7 +241,7 @@ def build_targets(df: pd.DataFrame) -> pd.DataFrame:
 # Dataset construction
 # --------------------------------------------------------------------------------------------------
 def load_adults() -> pd.DataFrame:
-    """Reads the INE microdata from its zip and keeps the people aged `MIN_AGE`+."""
+    """Reads the INE data from the zip and keeps the people aged `MIN_AGE` or more."""
     with zipfile.ZipFile(ESDE_ZIP) as archive:
         member = next(name for name in archive.namelist() if name.endswith(TAB_FILE))
         everyone = pd.read_csv(io.BytesIO(archive.read(member)), sep="	", encoding="latin-1", low_memory=False)
@@ -254,8 +253,8 @@ def load_adults() -> pd.DataFrame:
 def build_dataset(adults: pd.DataFrame) -> pd.DataFrame:
     """Builds the final dataset: id, predictors, targets and survey weight.
 
-    Rows without a known target are dropped; unanswered predictors take the median of their
-    column, which keeps binary and ordinal columns on valid values.
+    Rows without a target are removed, and missing predictors take the median of their column
+    (so binary and ordinal columns keep valid values).
     """
     predictors = pd.DataFrame({feature.name: feature.build(adults) for feature in FEATURES})
     data = pd.concat([predictors, build_targets(adults)], axis=1)
@@ -268,12 +267,12 @@ def build_dataset(adults: pd.DataFrame) -> pd.DataFrame:
     data[PREDICTOR_COLUMNS] = data[PREDICTOR_COLUMNS].fillna(data[PREDICTOR_COLUMNS].median())
 
     values = PREDICTOR_COLUMNS + TARGET_COLUMNS
-    data[values] = data[values].astype(int)          # no NaN left: store whole numbers
+    data[values] = data[values].astype(int)          # no NaN left, so save them as integers
     return data
 
 
 def build_dictionary() -> pd.DataFrame:
-    """One row per column of the CSV: where it comes from, what it means and why it matters for falls."""
+    """Returns one row for each column of the CSV: source, meaning and relation with falls."""
     rows = [("person_id", "id", "-", "Identificador de la persona (posición entre los mayores de 65)", "1..N", "")]
     rows += [(f.name, "predictor", f.source, f.description, f.coding, f.fall_relation) for f in FEATURES]
     rows += [(name, "target", source, description, coding, "") for name, source, description, coding in TARGETS]
@@ -283,7 +282,7 @@ def build_dictionary() -> pd.DataFrame:
 
 
 def main() -> None:
-    """Reads the ESdE microdata and writes the risk dataset and its dictionary as CSV files."""
+    """Reads the ESdE data and saves the risk dataset and its dictionary as CSV files."""
     if not ESDE_ZIP.exists():
         logger.error("'%s' not found. Download ESdEadulto_2025.zip from the INE and place it there.", ESDE_ZIP)
         return
