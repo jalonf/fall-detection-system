@@ -1,12 +1,12 @@
-"""Password rules, shared by the sign-up form and `python -m src.create_admin`."""
+"""Password rules (used by the sign-up form and by `python -m src.create_admin`)."""
 
 MIN_LENGTH = 8
-# bcrypt hashes at most 72 bytes of a password, and bcrypt 5 rejects longer ones with an error.
+# bcrypt only uses the first 72 bytes of a password, and bcrypt 5 gives an error for longer ones.
 MAX_BYTES = 72
 
 
 def requirements(password: str) -> dict[str, bool]:
-    """Which rules the password meets (the keys match the sign-up form's checklist)."""
+    """Returns which rules the password meets (same keys as the sign-up checklist)."""
     return {
         "length": len(password) >= MIN_LENGTH,
         "upper": any(char.isupper() for char in password),
@@ -16,12 +16,12 @@ def requirements(password: str) -> dict[str, bool]:
 
 
 def too_long(password: str) -> bool:
-    """Tells whether the password goes past bcrypt's 72-byte limit.
+    """Checks if the password is longer than bcrypt's 72-byte limit.
 
     Args:
         password: The password as typed.
 
     Returns:
-        True when its UTF-8 encoding is longer than `MAX_BYTES`.
+        True if it takes more than `MAX_BYTES` bytes in UTF-8.
     """
     return len(password.encode("utf-8")) > MAX_BYTES

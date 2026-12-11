@@ -1,6 +1,6 @@
-"""E-mail address rule, shared by the sign-in and sign-up forms and `python -m src.create_admin`."""
+"""Rule for valid e-mail addresses (used by the forms and by `python -m src.create_admin`)."""
 
 import re
 
-# Text, "@", text, ".", text, without spaces: it catches typos; whether the address exists is not checked.
+# text@text.text without spaces. It only catches typos, it does not check that the address exists.
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

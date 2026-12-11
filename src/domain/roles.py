@@ -1,24 +1,23 @@
-"""User roles (role-based access: one users table, one role per account).
+"""User roles (one users table and one role for each account).
 
-Every account, administrators included, is a row of the `user` table: they all sign in the same way and
-share the e-mail uniqueness and the password hashing. What changes with the role is the screen and what
-the account may do. The table only accepts the roles below (see `User.role`).
+All accounts, administrators too, are rows of the `user` table and sign in the same way. The role
+decides which screen is shown and what the account can do.
 
-Signing up only offers the monitoring roles. Administrators are the application's testers: they have no
-patient and are created from the command line (`python -m src.create_admin`), so nobody can give themselves
-the administrator screen from the sign-up form.
+The sign-up form only offers the monitoring roles. Administrators are the testers: they have no
+patients and are created with `python -m src.create_admin`, so nobody can make themselves an
+administrator from the sign-up form.
 """
 
 CAREGIVER = "Family / Caregiver"
 MEDICAL_STAFF = "Medical Staff"
 ADMINISTRATOR = "Administrator"
 
-# Every valid role (the values stored in the database).
+# All the valid roles (values saved in the database)
 ROLES = (CAREGIVER, MEDICAL_STAFF, ADMINISTRATOR)
-# Roles that can be chosen when signing up.
+# Roles that can be chosen in the sign-up form
 SIGNUP_ROLES = (CAREGIVER, MEDICAL_STAFF)
 
 
 def is_admin(user) -> bool:
-    """True when `user` (a User row, or anything with a `role`) is an administrator."""
+    """True if `user` (or anything with a `role`) is an administrator."""
     return getattr(user, "role", None) == ADMINISTRATOR

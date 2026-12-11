@@ -1,12 +1,11 @@
-"""The health questionnaire that is answered about each patient when they are added.
+"""Health questionnaire answered for each new patient.
 
-Every question is one input of the risk model (`src/ai/risk_assessor.py`): `key` is the name of the
-model's feature and every answer carries the number the model was trained with (see
-`training/risk_assessment/build_risk_dataset_esde.py`, where each feature is documented together with
-the three criteria used to choose them: a known fall risk factor, answerable by the caregiver without
-clinical tests, and not a consequence of the accident). The questions
-are grouped in `SECTIONS`, in the order the new patient form shows them; the form is built from
-`QUESTIONS`, so adding or changing a question only means editing this module.
+Each question is one input of the risk model (`src/ai/risk_assessor.py`): `key` is the name of the
+feature and each answer has the value used in training. The features, and why they were chosen,
+are explained in `training/risk_assessment/build_risk_dataset_esde.py`.
+
+The questions are grouped in `SECTIONS`, in the same order as the new patient form. The form is
+built from `QUESTIONS`, so to add or change a question only this file has to be edited.
 """
 
 from dataclasses import dataclass
@@ -16,12 +15,12 @@ CHOICE, CHECK, NUMBER = "choice", "check", "number"
 
 @dataclass(frozen=True)
 class Section:
-    """A group of related questions, shown together as one card of the new patient form.
+    """A group of questions, shown as one card in the new patient form.
 
     Attributes:
         key: Identifier of the section.
-        title: Its heading.
-        description: One line that tells the caregiver what the questions are about.
+        title: Title of the section.
+        description: Short line that explains what the questions are about.
     """
     key: str
     title: str
@@ -38,16 +37,16 @@ SECTIONS = (PATIENT, CONDITION, ACTIVITIES, CONDITIONS, MEDICATION)
 
 @dataclass(frozen=True)
 class Question:
-    """One question of the health questionnaire, and one input of the risk model.
+    """A question of the health questionnaire (and one input of the risk model).
 
     Attributes:
         key: Name of the model feature.
         text: What the caregiver reads.
         section: Section of the form where it is shown.
         kind: CHOICE (one of the options), CHECK (yes / no box) or NUMBER.
-        options: CHOICE only: (label, value the model uses) pairs.
-        minimum: NUMBER only: smallest accepted value.
-        maximum: NUMBER only: largest accepted value.
+        options: Only for CHOICE: pairs of (label, value for the model).
+        minimum: Only for NUMBER: smallest valid value.
+        maximum: Only for NUMBER: largest valid value.
     """
     key: str
     text: str
@@ -59,7 +58,7 @@ class Question:
 
     @property
     def required(self) -> bool:
-        """True when it must be answered: a CHECK left empty is already an answer ("no")."""
+        """True if it must be answered (an empty CHECK already means "no")."""
         return self.kind != CHECK
 
 
@@ -79,7 +78,7 @@ _DIFFICULTY = (("Ninguna dificultad", 0), ("Alguna dificultad", 1), ("Mucha difi
 
 QUESTIONS = (
     # --- The patient ---
-    _number("age", "Edad (años)", PATIENT, 65, 110),   # the risk model only saw people aged 65 or more
+    _number("age", "Edad (años)", PATIENT, 65, 110),   # the model was trained with people aged 65+
     _choice("sex_female", "Sexo", PATIENT, (("Hombre", 0), ("Mujer", 1))),
     _check("lives_with_partner", "Vive con su cónyuge o pareja", PATIENT),
 
@@ -94,7 +93,7 @@ QUESTIONS = (
             (("Casi ninguna (sedentario)", 0), ("Ocasional", 1), ("Varias veces al mes", 2),
              ("Varias veces a la semana", 3))),
 
-    # --- Everyday activities: all answered on the same difficulty scale ---
+    # --- Everyday activities (all with the same difficulty scale) ---
     _choice("walk_500m_difficulty", "Caminar 500 metros en llano sin ayuda", ACTIVITIES, _DIFFICULTY),
     _choice("stairs_difficulty", "Subir o bajar 12 escalones", ACTIVITIES, _DIFFICULTY),
     _choice("sit_stand_difficulty", "Sentarse o levantarse de una silla o cama", ACTIVITIES, _DIFFICULTY),
@@ -131,6 +130,6 @@ def questions_in(section: Section) -> tuple[Question, ...]:
         section: One of `SECTIONS`.
 
     Returns:
-        Its questions.
+        The questions of that section.
     """
     return tuple(question for question in QUESTIONS if question.section == section)

@@ -1,23 +1,22 @@
-"""Monitoring strategies (Strategy pattern): camera settings and fall model per risk level.
+"""Monitoring strategies (Strategy pattern): camera settings and fall model for each risk level.
 
-They are domain data shared by the video threads (which open the camera and load the model with
-them), the controllers (which pick one) and the views (which show the camera settings), so
-they live here rather than with any of them.
+They are used by the threads (to open the camera and load the model), the controllers (to choose
+one) and the views (to show the camera settings), so they are kept here in the domain.
 """
 
 from src.paths import FALL_MODELS_DIR
 
 
 class MonitoringStrategy:
-    """How to monitor a patient: camera resolution and FPS, and the model trained for those FPS.
+    """How a patient is monitored: camera resolution and FPS, and the model for those FPS.
 
-    Each subclass only fills in the values.
+    Each subclass just sets the values.
 
     Attributes:
         name: Risk level ("LOW", "MEDIUM" or "HIGH").
         width: Camera width in pixels.
         height: Camera height in pixels.
-        fps: Frames per second; also the model's window (one second of frames).
+        fps: Frames per second. It is also the window size of the model (one second).
         model_path: The `.keras` model trained for those FPS.
     """
 
@@ -55,16 +54,15 @@ _STRATEGIES: dict[str, type[MonitoringStrategy]] = {
     "HIGH": HighRiskStrategy,
 }
 RISK_LEVELS = tuple(_STRATEGIES)   # ("LOW", "MEDIUM", "HIGH")
-# The strictest level: used when a patient's level cannot be calculated or is unknown, and as the
-# administrators' first test profile.
+# The strictest level. Used when the level of a patient is unknown, and as the first test
+# profile of the administrators.
 DEFAULT_RISK_LEVEL = HighRiskStrategy.name
 
 
 def strategy_for(risk_level: str | None) -> MonitoringStrategy:
-    """Returns the monitoring strategy matching the risk level.
+    """Returns the monitoring strategy for a risk level.
 
-    An unknown or missing level gets `DEFAULT_RISK_LEVEL` (HIGH, the strictest monitoring), as when
-    the risk level cannot be calculated (`PatientsController`).
+    If the level is unknown or missing, `DEFAULT_RISK_LEVEL` (HIGH) is used.
     """
     strategy_cls = _STRATEGIES.get((risk_level or "").upper(), _STRATEGIES[DEFAULT_RISK_LEVEL])
     return strategy_cls()
