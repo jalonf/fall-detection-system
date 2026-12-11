@@ -51,7 +51,7 @@ or **Fail**; when a case fails, add a short note of what happened.
 | CAM-03 | Choose a camera index with no camera ("Cámara 2") and start. | Log "No se pudo abrir la cámara 2"; status "Error de la fuente"; the interface stays responsive. |**Pass**|
 | CAM-04 | Unplug the webcam while monitoring. | The camera-lost message is shown and the monitoring stops cleanly. |**Pass**|
 | CAM-05 | Walk, sit down and stand up in front of the camera for two minutes. | No fall alert (no false positives). |**Pass**|
-| CAM-06 | Simulate a fall onto a mattress in front of the camera. | Red alert "Caída detectada (NN%)" in under two seconds; status "Alerta de caída"; "Enterado" (Esc) acknowledges it. |**Pass**|
+| CAM-06 | Simulate a fall onto a mattress in front of the camera. | Red alert "Caída detectada (NN%)" in under two seconds; status "Alerta de caída"; "Marcar como atendida" (Esc) acknowledges it. |**Pass**|
 | CAM-07 | Stay on the floor after CAM-06 for a few seconds. | A single alert for the fall (hysteresis), not one per second. |**Pass**|
 
 ## Video file (administrator)

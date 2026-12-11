@@ -1,17 +1,13 @@
 """3D pose extraction with MediaPipe Pose Landmarker."""
 
 import logging
-import os
 import time
 
 import cv2
 import numpy as np
-from dotenv import load_dotenv
 
 from src.dtos.skeleton import Skeleton
-from src.paths import POSE_MODEL, from_root
-
-load_dotenv()
+from src.paths import POSE_MODEL
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +28,7 @@ class MediaPipeExtractor:
     Args:
         min_detection_confidence: Minimum confidence to detect (and keep) a person.
         min_tracking_confidence: Minimum confidence to keep tracking between frames.
-        model_path: The `.task` model. By default `POSE_LANDMARKER_MODEL_PATH` (a relative path is
-            taken from the project root) or, without it, the full pose model.
+        model_path: The `.task` model. By default `POSE_MODEL` (`src/paths.py`), the full pose model.
     """
 
     def __init__(
@@ -43,7 +38,7 @@ class MediaPipeExtractor:
         model_path: str | None = None,
     ):
         if model_path is None:
-            model_path = str(from_root(os.getenv("POSE_LANDMARKER_MODEL_PATH") or POSE_MODEL))
+            model_path = str(POSE_MODEL)
         logger.info("Initializing robust MediaPipeExtractor with model path: %s", model_path)
         # MediaPipe takes seconds to import, so it is imported here (in the video thread), when the
         # first monitoring starts, never when the application starts.

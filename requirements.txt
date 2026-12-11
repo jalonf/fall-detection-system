@@ -20,6 +20,9 @@ scikit-learn==1.9.1
 joblib==1.6.0
 pandas==2.2.3
 
+# Packaging
+pyinstaller==6.22.3
+
 # Training scripts only (training/)
 matplotlib==3.11.1
 tqdm==4.70.1
