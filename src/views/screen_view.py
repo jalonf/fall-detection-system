@@ -1,4 +1,4 @@
-"""Base of the application's screens: the views `Navigator` shows one at a time."""
+"""Base class for the screens that `Navigator` shows."""
 
 from __future__ import annotations
 
@@ -6,14 +6,14 @@ from PySide6.QtWidgets import QWidget
 
 
 class ScreenView(QWidget):
-    """A whole screen of the window (the sign-in screen, a dashboard).
+    """A full screen of the window (the sign-in screen or a dashboard).
 
-    `Navigator` tells it explicitly when it is entered and left, so a screen never has to guess
-    from show and hide events (which also come from minimising the window or switching tabs).
+    `Navigator` calls `entered` and `left`, so the screen does not depend on show and hide events
+    (which also happen when the window is minimised).
     """
 
     def entered(self) -> None:
-        """The screen has just become the current one (its transition may still be running)."""
+        """Called when the screen is shown."""
 
     def left(self) -> None:
-        """The screen is no longer shown and its transition has ended. A persistent screen may come back."""
+        """Called when the screen is no longer shown."""

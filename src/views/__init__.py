@@ -1,1 +1,1 @@
-"""Views (MVC): screens, components and theme of the interface."""
+"""Views (MVC): the screens, components and theme of the interface."""

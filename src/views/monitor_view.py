@@ -1,14 +1,10 @@
-"""Monitoring page of caregivers and medical staff: the shared monitoring page with a patient selector.
+"""Monitoring page for caregivers and medical staff, with a patient selector.
 
-The session card starts with the patient selector. The chosen patient's risk level sets the camera
-settings and the fall model of the next run. While a monitoring runs the selector is locked, so the
-patient being monitored cannot change.
+The risk level of the chosen patient decides the camera settings and the fall model. While
+monitoring is running the selector is locked, so the patient cannot change.
 
-The page does not know where the patients come from: the dashboard (`CaregiverDashboardView`) hands it
-the list shown on the Patients page through `set_patients`.
-
-Contract, on top of BaseMonitorView's: `selected_patient_id()` (read by the controller when the camera
-starts) and `set_patients(list)`.
+The dashboard (`CaregiverDashboardView`) gives the page the list of patients with `set_patients`.
+The controller reads the chosen patient with `selected_patient_id()`.
 """
 
 from __future__ import annotations
@@ -28,7 +24,7 @@ _PATIENT_COMBO_WIDTH = 220
 
 
 class MonitorView(BaseMonitorView):
-    """Monitoring page of caregivers and medical staff (see the module docstring)."""
+    """Monitoring page for caregivers and medical staff."""
 
     CAN_ANALYSE_FILES = False
 
@@ -50,21 +46,21 @@ class MonitorView(BaseMonitorView):
         self._refresh_lock()
 
     def _refresh_lock(self) -> None:
-        """The selector only changes with patients to choose from and no monitoring running."""
+        """The selector is enabled only if there are patients and monitoring is not running."""
         self.patient_combo.setEnabled(self.has_patients() and self.state() not in RUNNING)
 
     # ------------------------------------------------------------------ patients
     def selected_patient_id(self) -> int | None:
-        """Id of the patient the next run monitors, or None when there are none."""
+        """Id of the chosen patient, or None if there are no patients."""
         return self.patient_combo.currentData()
 
     def has_patients(self) -> bool:
-        """True when there is at least one patient to monitor."""
+        """True if there is at least one patient."""
         return self.patient_combo.count() > 0
 
     @Slot(list)
     def set_patients(self, patients: list[PatientSummary]) -> None:
-        """Refills the selector, keeping the chosen patient (or the one chosen last time) if still there.
+        """Fills the selector again, keeping the chosen patient if it still exists.
 
         Args:
             patients: The caregiver's patients, oldest first.
@@ -84,7 +80,7 @@ class MonitorView(BaseMonitorView):
 
     @Slot()
     def _on_patient_chosen(self, *_args) -> None:
-        """Shows the chosen patient's risk badge and camera settings, and remembers the choice."""
+        """Shows the risk level and camera settings of the chosen patient and saves the choice."""
         patient_id = self.patient_combo.currentData()
         level = self._levels.get(patient_id) if patient_id is not None else None
         if level is not None:
