@@ -1,15 +1,15 @@
-"""Inputs of the health questionnaire, built from `domain.questionnaire`. Nothing is preselected.
+"""Inputs of the health questionnaire, created from `domain.questionnaire`. Nothing is preselected.
 
-Every input answers one question and offers the same small interface (`Answer`): its value, whether
-it is answered, validation with an inline error, reset and the widget to focus. `build_section`
-lays out the questions of one section:
+Every input answers one question and has the same methods (`Answer`): value, whether it is
+answered, validation, reset and the widget to focus. `build_section` places the questions of a
+section:
 
-* consecutive choices that share one scale (the everyday activities) form a `ScaleMatrix`: one row
-  per question and one column per answer, so the scale is read once instead of once per question;
+* questions with the same scale (the daily activities) form a `ScaleMatrix`, with one row for
+  each question and one column for each answer;
 * a number followed by a short choice (age and sex) share a row;
-* consecutive check boxes form a grid of two or three columns;
-* any other choice is a full-width segmented control (two columns of radio buttons if it does not
-  fit); a number is a half-width field.
+* check boxes form a grid of two or three columns;
+* other choices use a segmented control (or radio buttons if it does not fit), and numbers use a
+  half-width field.
 """
 
 from __future__ import annotations
@@ -36,12 +36,12 @@ from src.views.theme import Colors, Size, Space, Type, make_label, set_props
 
 SCALE_ROW = 44           # height of a row of the scale matrix
 _SCALE_COLUMN = 112      # width of each answer column of the matrix
-_INDICATOR = 16          # the matrix's radio circles
+_INDICATOR = 16          # size of the circles of the matrix
 
 
 # ---------------------------------------------------------------------- one question
 class Answer(QWidget):
-    """Base of the questionnaire's inputs: one question and its answer.
+    """Base class of the questionnaire inputs: one question and its answer.
 
     Signals:
         changed: The answer changed.
@@ -51,19 +51,19 @@ class Answer(QWidget):
 
     def __init__(self, question: Question | None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.question = question       # None for a field that is not an input of the model
+        self.question = question       # None if the field is not used by the model
         self._error = False
 
     def value(self) -> float | None:
-        """The answer, as the number the model expects, or None while unanswered."""
+        """The answer as the number used by the model, or None if not answered."""
         raise NotImplementedError
 
     def is_answered(self) -> bool:
-        """True when the question has a valid answer."""
+        """True if the question has a valid answer."""
         return self.value() is not None
 
     def validate(self) -> bool:
-        """Shows the inline error when the question is unanswered; True when it is valid."""
+        """Shows the error if the question is not answered. Returns True if it is valid."""
         if self.is_answered():
             self.set_error(None)
             return True
@@ -74,11 +74,11 @@ class Answer(QWidget):
         return False
 
     def set_error(self, message: str | None) -> None:
-        """Shows an inline error under the question, or clears it (None)."""
+        """Shows an error under the question, or clears it (None)."""
         self._error = message is not None
 
     def has_error(self) -> bool:
-        """True while the question is marked as missing its answer."""
+        """True if the question is marked as not answered."""
         return self._error
 
     def reset(self) -> None:
@@ -97,7 +97,7 @@ class Answer(QWidget):
 
 
 class RadioGroup(QWidget):
-    """Radio buttons in two columns, for a choice whose options do not fit a segmented control."""
+    """Radio buttons in two columns, for choices that do not fit in a segmented control."""
 
     selection_changed = Signal(int)
 
@@ -122,7 +122,7 @@ class RadioGroup(QWidget):
         return self._group.checkedId()
 
     def clear(self) -> None:
-        """Unchecks every option."""
+        """Unselects all the options."""
         self._group.setExclusive(False)
         for button in self.buttons:
             button.setChecked(False)
@@ -139,7 +139,7 @@ class RadioGroup(QWidget):
 
 
 class ChoiceAnswer(Answer):
-    """A choice: its text, then a segmented control as wide as the card (radios if it does not fit)."""
+    """A choice question: its text and a segmented control (or radio buttons if it does not fit)."""
 
     def __init__(self, question: Question, width: int, parent: QWidget | None = None):
         super().__init__(question, parent)
@@ -147,9 +147,9 @@ class ChoiceAnswer(Answer):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         title = make_label(question.text, "body-strong", "body", wrap=True)
-        title.setMinimumHeight(Type.line_height("body-strong"))     # as tall as a FormField label
+        title.setMinimumHeight(Type.line_height("body-strong"))     # same height as a FormField label
         layout.addWidget(title)
-        layout.addSpacing(6)            # as in FormField, so labels line up across a row
+        layout.addSpacing(6)            # same as FormField, so the labels are aligned
         labels = tuple(label for label, _ in question.options)
         if SegmentedControl.fits(labels, width):
             self.options: SegmentedControl | RadioGroup = SegmentedControl(
@@ -162,12 +162,12 @@ class ChoiceAnswer(Answer):
         layout.addWidget(self._message)
 
     def value(self) -> float | None:
-        """The chosen option's value, or None."""
+        """Value of the chosen option, or None."""
         index = self.options.selected()
         return float(self.question.options[index][1]) if index >= 0 else None
 
     def set_error(self, message: str | None) -> None:
-        """Red border and the message under the options, or no error."""
+        """Shows a red border and the message under the options, or removes the error."""
         super().set_error(message)
         self.options.set_invalid(self._error)
         self._message.set_error(message)
@@ -179,12 +179,12 @@ class ChoiceAnswer(Answer):
         self.set_error(None)
 
     def focus_target(self) -> QWidget:
-        """The checked option, or the first one."""
+        """The selected option, or the first one."""
         return self.options.focus_target()
 
 
 class NumberAnswer(Answer):
-    """A whole number in a range, in a text field with the range as its placeholder."""
+    """A whole number in a range, in a text field that shows the range as placeholder."""
 
     def __init__(self, question: Question, parent: QWidget | None = None):
         super().__init__(question, parent)
@@ -198,7 +198,7 @@ class NumberAnswer(Answer):
         layout.addWidget(self.field)
 
     def value(self) -> float | None:
-        """The number, or None when it is empty or out of range."""
+        """The number, or None if it is empty or out of range."""
         text = self.edit.text().strip()
         if not text.isdigit():
             return None
@@ -206,7 +206,7 @@ class NumberAnswer(Answer):
         return float(number) if self.question.minimum <= number <= self.question.maximum else None
 
     def set_error(self, message: str | None) -> None:
-        """Red border and the message under the field, or no error."""
+        """Shows a red border and the message under the field, or removes the error."""
         super().set_error(message)
         self.field.set_error(message)
 
@@ -221,7 +221,7 @@ class NumberAnswer(Answer):
 
 
 class CheckAnswer(Answer):
-    """A yes / no question as a check box; left empty it means "no", so it is always answered."""
+    """A yes / no question with a check box. Empty means "no", so it is always answered."""
 
     def __init__(self, question: Question, parent: QWidget | None = None):
         super().__init__(question, parent)
@@ -232,7 +232,7 @@ class CheckAnswer(Answer):
         layout.addWidget(self.check)
 
     def value(self) -> float:
-        """1 when ticked, 0 otherwise."""
+        """1 if ticked, 0 otherwise."""
         return 1.0 if self.check.isChecked() else 0.0
 
     def reset(self) -> None:
@@ -246,7 +246,7 @@ class CheckAnswer(Answer):
 
 # ---------------------------------------------------------------------- the scale matrix
 class ScaleOption(QAbstractButton):
-    """One cell of the scale matrix: a radio circle centred in the cell; the whole cell is clickable."""
+    """One cell of the scale matrix: a circle in the centre (the whole cell can be clicked)."""
 
     def __init__(self, accessible_name: str, parent: QWidget | None = None):
         super().__init__(parent)
@@ -259,11 +259,11 @@ class ScaleOption(QAbstractButton):
         self.invalid = False
 
     def sizeHint(self) -> QSize:
-        """The cell's fixed size."""
+        """Fixed size of the cell."""
         return QSize(_SCALE_COLUMN, SCALE_ROW)
 
     def paintEvent(self, event) -> None:
-        """Paints the circle: empty, hovered, checked (P600 with a white dot), invalid or focused."""
+        """Paints the circle: empty, under the mouse, selected, invalid or focused."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         circle = QRectF((self.width() - _INDICATOR) / 2, (self.height() - _INDICATOR) / 2, _INDICATOR, _INDICATOR)
@@ -285,7 +285,7 @@ class ScaleOption(QAbstractButton):
 
 
 class ScaleRow(Answer):
-    """One question of the scale matrix: its text, then one `ScaleOption` per answer of the scale."""
+    """One question of the scale matrix: its text and one `ScaleOption` for each answer."""
 
     def __init__(self, question: Question, label_width: int, parent: QWidget | None = None):
         super().__init__(question, parent)
@@ -322,12 +322,12 @@ class ScaleRow(Answer):
         self.setAccessibleName(question.text)
 
     def value(self) -> float | None:
-        """The chosen answer's value, or None."""
+        """Value of the chosen answer, or None."""
         index = self._group.checkedId()
         return float(self.question.options[index][1]) if index >= 0 else None
 
     def set_error(self, message: str | None) -> None:
-        """Red circles and the message under the question's text, or no error."""
+        """Shows red circles and the message under the question, or removes the error."""
         super().set_error(message)
         for button in self.buttons:
             button.invalid = self._error
@@ -360,7 +360,7 @@ class ScaleRow(Answer):
         self.update()
 
     def paintEvent(self, event) -> None:
-        """Paints the hover band (R50 while invalid) and the rule under the row."""
+        """Paints the highlight of the row (red if invalid) and the line under it."""
         painter = QPainter(self)
         if self._error:
             painter.fillRect(self.rect(), QColor(Colors.R50))
@@ -371,10 +371,11 @@ class ScaleRow(Answer):
 
 
 class ScaleMatrix(QWidget):
-    """Several questions answered on the same scale: a header with the answers, then one row each.
+    """Several questions with the same scale: a header with the answers and one row for each question.
 
     Args:
-        questions: The questions; they all have the same options (the first one's labels head the columns).
+        questions: The questions. They all have the same options, and the labels of the first
+            one are used as column names.
         width: Width of the matrix.
         parent: Parent widget.
     """
@@ -395,7 +396,7 @@ class ScaleMatrix(QWidget):
 
 
 class _ScaleHeader(QWidget):
-    """The matrix's column captions, on an N50 band with a rule under it."""
+    """Header with the column names of the matrix."""
 
     def __init__(self, labels: list[str], label_width: int, parent: QWidget | None = None):
         super().__init__(parent)
@@ -408,7 +409,7 @@ class _ScaleHeader(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def paintEvent(self, event) -> None:
-        """Paints the band, the captions centred over their columns and the rule."""
+        """Paints the header with the column names and the line under it."""
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(Colors.N50))
         painter.fillRect(QRect(0, self.height() - 1, self.width(), 1), QColor(Colors.N200))
@@ -426,10 +427,10 @@ def _same_scale(first: Question, second: Question) -> bool:
 
 
 def _joins(group: list[Question], question: Question, width: int) -> bool:
-    """True when `question` joins the group before it.
+    """True if `question` goes in the same group as the previous one.
 
-    It does when it has the same scale, when both are check boxes, or when it is a short choice
-    after a lone number (the two share a row).
+    That happens if it has the same scale, if both are check boxes, or if it is a short choice
+    after a number (they share a row).
     """
     last = group[-1]
     if _same_scale(last, question) or last.kind == question.kind == CHECK:
@@ -440,7 +441,7 @@ def _joins(group: list[Question], question: Question, width: int) -> bool:
 
 
 def _check_columns(questions: list[Question], width: int) -> int:
-    """Three columns when every label fits a third of the width, otherwise two."""
+    """Three columns if all the labels fit in a third of the width, otherwise two."""
     metrics = QFontMetrics(Type.font("body"))
     third = (width - 2 * Space.S4) // 3
     widest = max(metrics.horizontalAdvance(question.text) for question in questions)
@@ -448,14 +449,14 @@ def _check_columns(questions: list[Question], width: int) -> int:
 
 
 def build_section(questions: tuple[Question, ...], width: int) -> tuple[QVBoxLayout, list[Answer]]:
-    """Lays out the questions of one section (see the module docstring).
+    """Places the questions of one section (see the top of the file).
 
     Args:
-        questions: The section's questions, in order.
-        width: Width the inputs get (the card's content).
+        questions: Questions of the section, in order.
+        width: Width for the inputs (content of the card).
 
     Returns:
-        The layout and every answer input, in order.
+        The layout and all the answer inputs, in order.
     """
     groups: list[list[Question]] = []
     for question in questions:

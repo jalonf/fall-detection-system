@@ -1,12 +1,11 @@
-"""List of the caregiver's patients: a page heading, then a table card or an empty state.
+"""List of the caregiver's patients: a heading and a table, or an empty state.
 
-Layout: the heading (title, counter, one line about what patients are for) with "Add patient" on
-its right, and under it a card that is as tall as its rows, so a short list does not sit in a large
-empty box; with many patients the card reaches the bottom of the page and its rows scroll.
+The heading has the title, the counter and the button to add a patient. The table is as tall as
+its rows, and with many patients the rows can be scrolled.
 
-Each row shows the name (and the medical notes under it), the risk badge, how many falls are stored,
-the latest one and when the patient was added; the bin button at the end asks to delete them. With
-no patients the card holds an empty state whose button adds the first one.
+Each row shows the name (and the medical notes), the risk level, the number of saved falls, the
+last fall and the date it was added, with a button to delete the patient. If there are no
+patients, an empty state with a button to add the first one is shown.
 """
 
 from __future__ import annotations
@@ -37,17 +36,17 @@ from src.views.theme import Colors, Space, Type, make_label
 _LOCALE = QLocale(QLocale.Language.Spanish, QLocale.Country.Spain)
 ROW_HEIGHT = 60
 HEADER_HEIGHT = 36
-# Fixed widths of the columns after the name, which takes the rest; the last one holds the bin button.
+# Widths of the columns after the name (the name uses the rest, the last one is the delete button)
 COLUMN_WIDTHS = (140, 80, 180, 130, 40)
-EMPTY_HEIGHT = 320               # the empty state's card
+EMPTY_HEIGHT = 320               # height of the empty state card
 
 
 def format_date(value: datetime.datetime | None, pattern: str) -> str:
-    """Formats a date the way the interface shows dates ("3 nov 2026").
+    """Formats a date like the rest of the interface ("3 nov 2026").
 
     Args:
         value: The date, or None.
-        pattern: A Qt date pattern.
+        pattern: Qt date format.
 
     Returns:
         The text, or "" for None.
@@ -66,7 +65,7 @@ def falls_text(count: int) -> str:
 
 
 def _columns(layout: QHBoxLayout, name: QWidget, cells: list[QWidget]) -> None:
-    """Lays a row out in the table's columns: the name stretches, the others are fixed."""
+    """Places a row in the columns of the table (the name takes the free space)."""
     layout.addWidget(name, 1)
     for cell, width in zip(cells, COLUMN_WIDTHS, strict=True):
         cell.setFixedWidth(width)
@@ -74,12 +73,12 @@ def _columns(layout: QHBoxLayout, name: QWidget, cells: list[QWidget]) -> None:
 
 
 def _card() -> Surface:
-    """N0 surface with a 1 px N200 border, on the page's N50 canvas."""
+    """Creates the white card with a 1 px border."""
     return Surface(Colors.N0, border=Colors.N200)
 
 
 class _FitScrollArea(QScrollArea):
-    """Frameless scroll area that asks for the height of its content (so the card hugs its rows)."""
+    """Scroll area without border that is as tall as its content."""
 
     def __init__(self, widget: QWidget, parent: QWidget | None = None):
         super().__init__(parent)
@@ -100,7 +99,7 @@ class _FitScrollArea(QScrollArea):
 
 
 class _Ruled(QWidget):
-    """A row with a 1 px N150 rule under it (none under the last row: the card's border closes it)."""
+    """Row with a 1 px line under it (except the last one)."""
 
     ruled = True
 
@@ -110,7 +109,7 @@ class _Ruled(QWidget):
 
 
 class _HeaderRow(QWidget):
-    """The column captions, on an N50 band with an N200 rule under it (like a panel's header)."""
+    """Header with the column names (like the header of a panel)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -124,7 +123,7 @@ class _HeaderRow(QWidget):
                  [make_label(caption, "overline", "tertiary") for caption in others] + [QWidget()])
 
     def set_scrollbar_inset(self, width: int) -> None:
-        """Keeps the captions over their columns while the rows' scroll bar takes `width` px."""
+        """Keeps the column names aligned when the scroll bar takes `width` px."""
         self._layout.setContentsMargins(Space.S4, 0, Space.S4 + width, 1)
 
     def paintEvent(self, event) -> None:
@@ -137,7 +136,7 @@ class PatientRow(_Ruled):
     """One patient.
 
     Signals:
-        delete_clicked(int): The bin button was pressed (the patient's id).
+        delete_clicked(int): The delete button was pressed (id of the patient).
     """
     delete_clicked = Signal(int)
 
@@ -183,7 +182,7 @@ class PatientRow(_Ruled):
         _columns(layout, identity, [risk_cell, falls, last_fall, added, self.delete])
 
     def resizeEvent(self, event) -> None:
-        """Elides the name and the notes to the width of their column."""
+        """Cuts the name and the notes with "…" if they do not fit in the column."""
         super().resizeEvent(event)
         width = self._identity.width()
         self._elide(self.name, self.patient.name, "body-strong", width)
@@ -196,11 +195,11 @@ class PatientRow(_Ruled):
 
 
 class PatientList(QWidget):
-    """The Patients page's list: heading with the counter and "Add patient", then the table or the empty state.
+    """List of the Patients page: the heading, then the table or the empty state.
 
     Signals:
         add_clicked: The user wants to add a patient.
-        delete_clicked(int): The user wants to delete this patient (asked to confirm afterwards).
+        delete_clicked(int): The user wants to delete this patient (confirmed later).
     """
     add_clicked = Signal()
     delete_clicked = Signal(int)
@@ -269,14 +268,14 @@ class PatientList(QWidget):
         return heading
 
     def set_patients(self, patients: list[PatientSummary]) -> None:
-        """Shows these patients (oldest first), or the empty state when there are none.
+        """Shows the patients (oldest first), or the empty state if there are none.
 
         Args:
-            patients: The caregiver's patients.
+            patients: Patients of the caregiver.
         """
         focused = QApplication.focusWidget()
         had_focus = focused is not None and self.isAncestorOf(focused)
-        for row in self.rows:          # out of the layout now; deleted when control returns to Qt
+        for row in self.rows:          # removed from the layout and deleted later by Qt
             self._rows.removeWidget(row)
             row.hide()
             row.deleteLater()
@@ -295,10 +294,10 @@ class PatientList(QWidget):
         self.table.setVisible(bool(patients))
         self.empty_card.setVisible(not patients)
         self._area.updateGeometry()                 # the card grows or shrinks with the rows
-        if had_focus:           # the focused row (or empty state) may be gone: never land on a bin button
+        if had_focus:           # the focused row may be gone, so move the focus (not to a delete button)
             self.focus_add()
 
     def focus_add(self) -> None:
-        """Focuses the button that adds a patient (the one in the empty state when there are none)."""
+        """Focuses the add patient button (the one of the empty state if there are no patients)."""
         target = self.add_button if self.rows else self.empty.action_button()
         target.setFocus(Qt.FocusReason.OtherFocusReason)

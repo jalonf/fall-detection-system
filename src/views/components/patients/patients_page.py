@@ -1,12 +1,11 @@
-"""Patients page of the caregivers' screen: the list of patients, and the form that adds one.
+"""Patients page of the caregivers: the list of patients and the form to add one.
 
-Both sit on the dashboard's N50 canvas: the list in a centred column (at most `CONTENT_MAX` wide, so
-the table does not stretch across a wide screen), the form as a narrower column of section cards.
-Opening and closing the form slides between the two, so the form never just pops up.
+The list is in a centred column (at most `CONTENT_MAX` wide) and the form is a narrower column of
+cards. Opening and closing the form uses a slide animation.
 
-Contract (used by `PatientsController`): the page emits `add_requested(PatientFormData)` and
-`delete_requested(int)` (the deletion is confirmed here first); the controller answers with
-`set_patients`, `show_patient_added`, `show_patient_deleted` or `show_error`.
+The page emits `add_requested(PatientFormData)` and `delete_requested(int)` (the deletion is
+confirmed here first), and `PatientsController` answers with `set_patients`,
+`show_patient_added`, `show_patient_deleted` or `show_error`.
 """
 
 from __future__ import annotations
@@ -25,11 +24,11 @@ from src.views.components.patients.patient_form import PatientForm
 from src.views.components.patients.patient_list import PatientList, falls_text
 from src.views.theme import Colors, Space
 
-CONTENT_MAX = 1200          # widest the list gets; on wider screens it is centred
+CONTENT_MAX = 1200          # maximum width of the list (it is centred on wider screens)
 
 
 class _ListSurface(Surface):
-    """The list's page: N50 canvas whose side margins centre a column at most `CONTENT_MAX` wide."""
+    """Page of the list: a centred column of at most `CONTENT_MAX` width."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(Colors.N50, parent=parent)
@@ -43,12 +42,12 @@ class _ListSurface(Surface):
 
 
 class PatientsPage(QWidget):
-    """The list of patients and the new patient form, one at a time.
+    """Shows the list of patients or the new patient form.
 
     Signals:
-        add_requested(PatientFormData): The completed new patient form.
+        add_requested(PatientFormData): Data of the new patient form.
         delete_requested(int): The user confirmed deleting this patient.
-        patients_changed(list): The list shown changed (the `PatientSummary` list).
+        patients_changed(list): The list of patients changed (list of `PatientSummary`).
     """
     add_requested = Signal(PatientFormData)
     delete_requested = Signal(int)
@@ -70,7 +69,7 @@ class PatientsPage(QWidget):
         self._list_page.content_layout.addWidget(self.list)
         self._stack.addWidget(self._list_page)
 
-        self._form_page = Surface(Colors.N50)     # opaque, so the slide's snapshots are too
+        self._form_page = Surface(Colors.N50)     # opaque, so the slide animation looks right
         form_layout = QVBoxLayout(self._form_page)
         form_layout.setContentsMargins(0, 0, 0, 0)
         self.form = PatientForm()
@@ -87,14 +86,14 @@ class PatientsPage(QWidget):
         """Shows the caregiver's patients.
 
         Args:
-            patients: Oldest first.
+            patients: Patients, oldest first.
         """
         self._patients = list(patients)
         self.list.set_patients(self._patients)
         self.patients_changed.emit(self._patients)
 
     def show_patient_added(self, name: str, risk_level: str) -> None:
-        """The patient was saved: back to the list, with a toast that gives their risk level."""
+        """Goes back to the list after saving the patient and shows its risk level in a toast."""
         self.close_form()
         ToastHost.for_widget(self).success(Patients.ADDED.format(name=name, level=risk_level_label(risk_level)),
                                            title=Patients.ADDED_TITLE)
@@ -104,7 +103,7 @@ class PatientsPage(QWidget):
         ToastHost.for_widget(self).success(Patients.DELETED.format(name=name), title=Patients.DELETED_TITLE)
 
     def show_error(self, message: str) -> None:
-        """The controller could not save or delete: in the form while it is open, otherwise a toast."""
+        """Shows an error of the controller: in the form if it is open, otherwise in a toast."""
         if self.is_form_open():
             self.form.show_message_error(message)
         else:
@@ -118,7 +117,7 @@ class PatientsPage(QWidget):
 
     @Slot()
     def open_form(self) -> None:
-        """Slides in an empty new patient form."""
+        """Opens an empty new patient form with a slide."""
         if self._transition.is_running():
             return
         self.form.reset()
@@ -126,13 +125,13 @@ class PatientsPage(QWidget):
 
     @Slot()
     def close_form(self) -> None:
-        """Slides back to the list (the form is emptied the next time it opens)."""
+        """Goes back to the list (the form is cleared the next time it opens)."""
         self.form.set_busy(False)
         self._transition.slide(self._stack, self._list_page, forward=False)
 
     @Slot()
     def _focus_current(self) -> None:
-        """After a slide: the form's first field, or "Add patient" (never a row's bin button)."""
+        """After the slide, focuses the first field of the form or the add button."""
         if self.is_form_open():
             self.form.focus_first()
         else:

@@ -1,17 +1,15 @@
-"""New patient form: one page of section cards on the dashboard's canvas, and a fixed action bar.
+"""New patient form: cards with the sections of the form and a fixed action bar at the bottom.
 
-The health questionnaire (`domain.questionnaire`) is answered here, once per patient; the controller
-turns the answers into the patient's risk level, which sets how the camera monitors them.
+The health questionnaire (`domain.questionnaire`) is answered here, once for each patient. The
+controller uses the answers to calculate the risk level, which decides how the camera monitors
+the patient.
 
-Layout: a link back to the patients, the title and one line on what the answers are for; then one
-card per section (`SectionCard`): the patient (name, the profile questions and optional medical
-notes), general condition, everyday activities (one matrix on a shared difficulty scale), health
-conditions and medication. Each card's header numbers it and says how much of it is answered, so the
-caregiver always sees what is left. The action bar under the page stays in view: the overall
-progress, Cancel and Add patient.
+There is one card for each section: patient (name, profile questions and medical notes), general
+condition, daily activities, health conditions and medication. The header of each card shows how
+much of it is answered. The bar at the bottom shows the progress and the Cancel and Add buttons.
 
-Adding checks every question at once: the unanswered ones are marked inline, their cards turn red,
-the bar says how many answers are missing and the page scrolls to the first one.
+When the user presses Add, the missing answers are marked in red, the bar says how many are
+missing and the page scrolls to the first one.
 """
 
 from __future__ import annotations
@@ -57,16 +55,16 @@ from src.views.components.patients.questionnaire import (
 )
 from src.views.theme import Colors, Motion, Space, Type, make_label, set_props
 
-CONTENT = 820                                  # width of the form's column
+CONTENT = 820                                  # width of the form column
 CARD_PADDING = Space.S6
-FIELDS_WIDTH = CONTENT - 2 - 2 * CARD_PADDING  # what the inputs of a card get
+FIELDS_WIDTH = CONTENT - 2 - 2 * CARD_PADDING  # width of the inputs inside a card
 ACTION_BAR = 64
 _MARKER = 24
 _PROGRESS_WIDTH = 160
 
 
 class NameAnswer(Answer):
-    """The patient's full name: a required text field (it is not an input of the risk model)."""
+    """Full name of the patient: a required text field (not used by the risk model)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(None, parent)
@@ -79,21 +77,21 @@ class NameAnswer(Answer):
         layout.addWidget(self.field)
 
     def text(self) -> str:
-        """The name, without surrounding spaces."""
+        """The name, without spaces at the start or the end."""
         return self.edit.text().strip()
 
     def value(self) -> float | None:
-        """Not a model input: 1 once a name is written, None before."""
+        """Not used by the model: 1 if a name is written, otherwise None."""
         return 1.0 if self.text() else None
 
     def validate(self) -> bool:
-        """Marks the field when it is empty; True when a name is written."""
+        """Marks the field if it is empty. Returns True if a name is written."""
         valid = self.is_answered()
         self.set_error(None if valid else Text.PATIENT_REQUIRED)
         return valid
 
     def set_error(self, message: str | None) -> None:
-        """Red border and the message under the field, or no error."""
+        """Shows a red border and the message under the field, or removes the error."""
         super().set_error(message)
         self.field.set_error(message)
 
@@ -109,7 +107,7 @@ class NameAnswer(Answer):
 
 # ---------------------------------------------------------------------- section cards
 class _SectionMarker(QWidget):
-    """The card's number in a 24 px circle; a tick once complete, red while answers are missing."""
+    """Number of the card in a circle: a tick when it is complete, red if answers are missing."""
 
     def __init__(self, number: int, parent: QWidget | None = None):
         super().__init__(parent)
@@ -144,12 +142,12 @@ class _SectionMarker(QWidget):
 
 
 class SectionCard(QWidget):
-    """One section of the form: a header (number, title, description and progress) over its fields.
+    """One section of the form: a header (number, title, description and progress) and its fields.
 
     Args:
         number: Position of the section in the form.
-        title: Its heading.
-        description: One line under the heading.
+        title: Title of the section.
+        description: Text under the title.
         parent: Parent widget.
     """
 
@@ -174,10 +172,10 @@ class SectionCard(QWidget):
         text.addWidget(make_label(description, "caption", "secondary", wrap=True))
         header.addLayout(text, 1)
         self.progress = make_label("", "caption", "tertiary")
-        self.progress.setContentsMargins(0, 4, 0, 0)       # centred on the title's line
+        self.progress.setContentsMargins(0, 4, 0, 0)       # aligned with the title
         header.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignTop)
         layout.addWidget(self.header)
-        layout.addSpacing(1)          # the rule under the header
+        layout.addSpacing(1)          # line under the header
 
         self.body = QVBoxLayout()
         self.body.setContentsMargins(CARD_PADDING - 1, Space.S5, CARD_PADDING - 1, CARD_PADDING - 1)
@@ -185,18 +183,18 @@ class SectionCard(QWidget):
         layout.addLayout(self.body)
 
     def required(self) -> list[Answer]:
-        """The answers of this card that must be given (check boxes never need one)."""
+        """Required answers of this card (check boxes are never required)."""
         return [answer for answer in self.answers if answer.question is None or answer.question.required]
 
     def refresh(self) -> None:
-        """Updates the header: how much is answered, and whether answers are missing."""
+        """Updates the header: how much is answered and if answers are missing."""
         required = self.required()
         answered = sum(answer.is_answered() for answer in required)
         missing = sum(answer.has_error() for answer in required)
         if missing:
             self.marker.set_state("error")
             text, tone = Text.SECTION_MISSING.format(n=missing), "danger"
-        elif not required:                # only check boxes: nothing to complete
+        elif not required:                # only check boxes, nothing to complete
             self.marker.set_state("todo")
             text, tone = Text.SECTION_OPTIONAL, "tertiary"
         elif answered == len(required):
@@ -209,7 +207,7 @@ class SectionCard(QWidget):
         set_props(self.progress, tone=tone)
 
     def paintEvent(self, event) -> None:
-        """Paints the card (N0, N200 border) and the rule under its header."""
+        """Paints the card with its border and the line under the header."""
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(Colors.N200))
         painter.fillRect(self.rect().adjusted(1, 1, -1, -1), QColor(Colors.N0))
@@ -219,7 +217,7 @@ class SectionCard(QWidget):
 
 # ---------------------------------------------------------------------- action bar
 class _ProgressBar(QWidget):
-    """A 4 px track whose fill glides to the share of answers given (G600 once complete)."""
+    """4 px progress bar with the part of the answers given (green when complete)."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -239,7 +237,7 @@ class _ProgressBar(QWidget):
     value = Property(float, _get_value, _set_value)
 
     def set_share(self, share: float, animate: bool = True) -> None:
-        """Moves the fill to `share` (0 to 1)."""
+        """Moves the bar to `share` (0 to 1) with an animation."""
         self._animation.stop()
         if animate and self.isVisible():
             self._animation.setStartValue(self._value)
@@ -257,7 +255,7 @@ class _ProgressBar(QWidget):
 
 
 class _ActionBar(QWidget):
-    """White bar fixed under the form: progress on the left, Cancel and Add patient on the right."""
+    """White bar under the form: progress on the left, Cancel and Add on the right."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -292,7 +290,7 @@ class _ActionBar(QWidget):
         layout.addWidget(self.submit, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def set_scrollbar_inset(self, width: int) -> None:
-        """Keeps the bar's column over the page's, which loses `width` px to the scroll bar."""
+        """Keeps the bar aligned with the page when the scroll bar takes `width` px."""
         self._outer.setContentsMargins(0, 1, width, 0)
 
     def paintEvent(self, event) -> None:
@@ -304,10 +302,10 @@ class _ActionBar(QWidget):
 
 # ---------------------------------------------------------------------- the form
 class PatientForm(QWidget):
-    """The new patient form (see the module docstring).
+    """New patient form (see the top of the file).
 
     Signals:
-        submitted(PatientFormData): The validated form.
+        submitted(PatientFormData): Data of the form (already validated).
         cancelled: The user went back to the list without adding the patient.
     """
     submitted = Signal(PatientFormData)
@@ -316,7 +314,7 @@ class PatientForm(QWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._busy = False
-        self._attempted = False          # Add was pressed: from then on, missing answers are counted
+        self._attempted = False          # True after pressing Add (then missing answers are counted)
         self._scroll_animation: QPropertyAnimation | None = None
 
         outer = QVBoxLayout(self)
@@ -348,7 +346,7 @@ class PatientForm(QWidget):
         column.addWidget(make_label(Text.SUBTITLE, "body", "secondary", wrap=True))
         column.addSpacing(Space.S6)
 
-        self.error = Callout("", "danger")       # errors from the controller that belong to no field
+        self.error = Callout("", "danger")       # controller errors that are not about a field
         self._error_box = QWidget()
         error_layout = QVBoxLayout(self._error_box)
         error_layout.setContentsMargins(0, 0, 0, Space.S4)
@@ -374,7 +372,7 @@ class PatientForm(QWidget):
         self._refresh(animate=False)
 
     def _fill(self, card: SectionCard, section) -> None:
-        """Adds a section's inputs to its card; the patient's card also has the name and the notes."""
+        """Adds the inputs of a section to its card (the patient card also has the name and notes)."""
         if section is PATIENT:
             self.name = NameAnswer()
             card.answers.append(self.name)
@@ -398,7 +396,7 @@ class PatientForm(QWidget):
 
     @Slot()
     def _refresh(self, animate: bool = True) -> None:
-        """Updates every card's header and the action bar after an answer changed."""
+        """Updates the headers of the cards and the action bar when an answer changes."""
         for card in self.cards:
             card.refresh()
         required = self._required()
@@ -413,7 +411,7 @@ class PatientForm(QWidget):
         self.actions.bar.set_share(answered / len(required) if required else 1.0, animate=animate)
 
     def is_dirty(self) -> bool:
-        """True once anything has been written, chosen or ticked."""
+        """True if something has been written, chosen or ticked."""
         if self.notes.toPlainText().strip():
             return True
         return any(answer.value() if isinstance(answer, CheckAnswer) else answer.is_answered()
@@ -422,7 +420,7 @@ class PatientForm(QWidget):
     # ------------------------------------------------------------------ actions
     @Slot()
     def _cancel(self) -> None:
-        """Back to the list, asking first when something would be lost."""
+        """Goes back to the list, asking first if something would be lost."""
         if self._busy:
             return
         if self.is_dirty() and not ConfirmDialog.ask(self, Text.DISCARD_TITLE, Text.DISCARD_BODY,
@@ -432,7 +430,7 @@ class PatientForm(QWidget):
 
     @Slot()
     def _submit(self) -> None:
-        """Validates every question; marks and shows what is missing, or sends the form."""
+        """Checks all the questions and shows what is missing, or sends the form."""
         if self._busy or not self.isVisible():
             return
         self._error_box.hide()
@@ -446,10 +444,10 @@ class PatientForm(QWidget):
         self.submitted.emit(self.collect())
 
     def collect(self) -> PatientFormData:
-        """Builds the DTO sent to the controller from the validated form.
+        """Creates the DTO for the controller from the validated form.
 
         Returns:
-            The patient and their answers to the health questionnaire.
+            The patient and the answers to the health questionnaire.
         """
         answers = {answer.question.key: answer.value() for answer in self._answers() if answer.question is not None}
         return PatientFormData(
@@ -459,7 +457,7 @@ class PatientForm(QWidget):
         )
 
     def _scroll_to(self, answer: Answer) -> None:
-        """Scrolls smoothly until the answer is in view, and focuses it."""
+        """Scrolls to the answer and focuses it."""
         bar = self.scroll.verticalScrollBar()
         start = bar.value()
         self.scroll.ensureWidgetVisible(answer, 0, Space.S8)
@@ -491,18 +489,18 @@ class PatientForm(QWidget):
         self.actions.submit.set_loading(busy, Text.ADDING)
 
     def is_busy(self) -> bool:
-        """True while the controller is handling the form."""
+        """True while the controller is processing the form."""
         return self._busy
 
     def show_message_error(self, message: str) -> None:
-        """The controller could not add the patient: unlock and explain it at the top of the form."""
+        """Shows the error of the controller at the top of the form and unlocks it."""
         self.set_busy(False)
         self.error.set_message(message)
         self._error_box.show()
         self.scroll.verticalScrollBar().setValue(0)
 
     def reset(self) -> None:
-        """Clears every answer and error and scrolls back to the top."""
+        """Clears all the answers and errors and scrolls back to the top."""
         self.set_busy(False)
         self._attempted = False
         self._error_box.hide()
@@ -514,7 +512,7 @@ class PatientForm(QWidget):
 
     # ------------------------------------------------------------------ keyboard
     def keyPressEvent(self, event) -> None:
-        """Enter presses the focused button or moves to the next field; Esc does nothing."""
+        """Enter presses the focused button or goes to the next field. Esc does nothing."""
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             event.accept()
             focused = QApplication.focusWidget()
