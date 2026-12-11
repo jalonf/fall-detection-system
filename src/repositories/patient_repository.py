@@ -15,10 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 class PatientRepository:
-    """Handles all database operations for the patients. A caregiver can have any number of them (1:N).
+    """Database operations for the patients. A caregiver can have several patients (1:N).
 
-    Every query that takes a patient id also takes the caregiver, so a caregiver can only read or
-    delete their own patients.
+    Every query with a patient id also needs the caregiver, so nobody can read or delete the
+    patients of another caregiver.
     """
 
     def create_patient(self, caregiver, name, risk_level, medical_notes=None):
@@ -43,7 +43,7 @@ class PatientRepository:
             return None
 
     def get_patient(self, patient_id, caregiver):
-        """Returns one of the caregiver's patients, or None (also when it belongs to someone else).
+        """Returns a patient of the caregiver, or None (also if it belongs to someone else).
 
         Args:
             patient_id: Id of the patient.
@@ -52,9 +52,9 @@ class PatientRepository:
         return Patient.get_or_none((Patient.id == patient_id) & (Patient.caregiver_id == caregiver))
 
     def get_summaries(self, caregiver) -> list[PatientSummary]:
-        """Returns the caregiver's patients, oldest first, with how many falls each has stored.
+        """Returns the caregiver's patients, oldest first, with their number of falls.
 
-        One query: the falls are counted with a LEFT JOIN, so patients without falls are included.
+        It is a single query. The LEFT JOIN keeps the patients that have no falls.
 
         Args:
             caregiver: The caregiver (a User or its id).
@@ -66,7 +66,7 @@ class PatientRepository:
                  .where(Patient.caregiver_id == caregiver)
                  .group_by(Patient.id)
                  .order_by(Patient.created_at, Patient.id))
-        # Plain rows: the aggregates are not Patient attributes (Peewee is untyped, hence the cast).
+        # Plain dicts, because the counts are not Patient fields (cast because Peewee has no types)
         rows = cast("Iterable[dict[str, Any]]", query.dicts())
         return [
             PatientSummary(
@@ -82,14 +82,14 @@ class PatientRepository:
         ]
 
     def delete_patient(self, patient_id, caregiver) -> bool:
-        """Deletes one of the caregiver's patients together with their stored falls.
+        """Deletes a patient of the caregiver and all their falls.
 
         Args:
             patient_id: Id of the patient.
             caregiver: The caregiver (a User or its id).
 
         Returns:
-            True if it was deleted; False if it does not exist, is not theirs, or the database failed.
+            True if it was deleted, False if it does not exist, is not theirs or there was an error.
         """
         patient = self.get_patient(patient_id, caregiver)
         if patient is None:
@@ -97,7 +97,7 @@ class PatientRepository:
             return False
         try:
             with db.atomic():
-                patient.delete_instance(recursive=True)    # its FallEvent rows first, then the patient
+                patient.delete_instance(recursive=True)    # deletes its falls first, then the patient
             logger.info("Patient %s deleted with their falls", patient_id)
             return True
         except Exception as e:  # noqa: BLE001
