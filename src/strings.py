@@ -240,8 +240,8 @@ class Monitor:
     CAMERA_LOST = "La cámara ha dejado de enviar imagen. Comprueba que está conectada y que no la usa otra aplicación."
 
     STATUS_ALERT_COUNT = "Alerta de caída ×{n}"
-    ACKNOWLEDGE = "Enterado"
-    ACKNOWLEDGE_TIP = "Marcar la alerta como atendida (Esc)"
+    ACKNOWLEDGE = "Marcar como atendida"
+    ACKNOWLEDGE_TIP = "Quitar la alerta de la pantalla (Esc)"
     ALERT_ACKNOWLEDGED = "Alerta marcada como atendida"
 
     CONFIRM_SIGN_OUT_TITLE = "¿Detener y cerrar sesión?"
