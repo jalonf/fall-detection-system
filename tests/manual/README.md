@@ -33,14 +33,14 @@ or **Fail**; when a case fails, add a short note of what happened.
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| PAT-01 | As a caregiver, add a patient answering every question. | Toast "Paciente añadido" with the risk level; the patient is listed with that level and "Sin caídas". | |
-| PAT-02 | Try to add a patient leaving some required questions empty. | The form shows "Faltan N respuestas" and marks the sections; nothing is saved. | |
-| PAT-03 | Type an age of 50 in the questionnaire. | "Introduce un número entero entre 65 y 110."; the patient cannot be added. | |
-| PAT-04 | Add two more patients with a healthy and a frail profile. | Three patients listed in the order they were added, each with its own level; the monitoring selector lists all three and the camera line shows each level's settings (LOW 640 × 480 · 15 fps, MEDIUM 1280 × 720 · 15 fps, HIGH 1280 × 720 · 30 fps). | |
-| PAT-05 | Sign up a second caregiver and open their Patients page. | The list is empty: the first caregiver's patients are not shown. | |
-| PAT-06 | Start monitoring and open the Patients tab. | The tab is locked ("Detén la monitorización para gestionar pacientes"). | |
-| PAT-07 | Delete a patient that has stored falls. | The confirmation says how many falls will be deleted; after accepting, toast "Paciente eliminado" and the patient is gone. | |
-| PAT-08 | Sign out and in again (the risk model stays in memory once a patient has been added in a session), rename `models/risk_model/risk_random_forest.joblib`, add a patient, then restore the file. | The patient is still added, with level HIGH (the strictest monitoring). | |
+| PAT-01 | As a caregiver, add a patient answering every question. | Toast "Paciente añadido" with the risk level; the patient is listed with that level and "Sin caídas". |**Pass**|
+| PAT-02 | Try to add a patient leaving some required questions empty. | The form shows "Faltan N respuestas" and marks the sections; nothing is saved. |**Pass**|
+| PAT-03 | Type an age of 50 in the questionnaire. | "Introduce un número entero entre 65 y 110."; the patient cannot be added. |**Pass**|
+| PAT-04 | Add two more patients with a healthy and a frail profile. | Three patients listed in the order they were added, each with its own level; the monitoring selector lists all three and the camera line shows each level's settings (LOW 640 × 480 · 15 fps, MEDIUM 1280 × 720 · 15 fps, HIGH 1280 × 720 · 30 fps). |**Pass**|
+| PAT-05 | Sign up a second caregiver and open their Patients page. | The list is empty: the first caregiver's patients are not shown. |**Pass**|
+| PAT-06 | Start monitoring and open the Patients tab. | The tab is locked. |**Pass**|
+| PAT-07 | Delete a patient that has stored falls. | The confirmation says how many falls will be deleted; after accepting, toast "Paciente eliminado" and the patient is gone. |**Pass**|
+| PAT-08 | Sign out and in again (the risk model stays in memory once a patient has been added in a session), rename `models/risk_model/risk_random_forest.joblib`, add a patient, then restore the file. | The patient is still added, with level HIGH (the strictest monitoring). |**Pass**|
 
 ## Live camera
 
