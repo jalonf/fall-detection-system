@@ -1,1 +1,1 @@
-"""Screen flow (AppCoordinator) and screen changes (Navigator)."""
+"""Navigation between screens: AppCoordinator decides, Navigator shows them."""
