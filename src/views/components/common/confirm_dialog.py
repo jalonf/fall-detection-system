@@ -1,12 +1,11 @@
-"""Confirmation dialog: a 420 px card with title, body and Cancel + action, over a dimmed window.
+"""Confirmation dialog: a 420 px card with title, text, Cancel and an action, over a darker window.
 
-It is drawn inside the window (a child overlay), not as a separate modal window: Qt would disable
-the main window at the OS level and Windows then plays its "ding" whenever the user clicks it.
-The overlay eats every click outside the card, keeps keyboard focus on its two buttons, and
-`exec()` / `ask()` still wait for the answer. Esc cancels; Enter presses the focused button.
+It is drawn inside the window instead of as a separate window, because with a normal modal dialog
+Windows plays a sound every time the user clicks the main window. Clicks outside the card are
+ignored, the focus stays on the two buttons, and `exec()` / `ask()` wait for the answer. Esc
+cancels and Enter presses the focused button.
 
-It fades in (the dimming and a snapshot of the card, which rises a few pixels) and fades out a
-little faster. The answer never waits for the fade: `exec()` returns as soon as a button is pressed.
+It appears and disappears with a fade, but `exec()` returns as soon as a button is pressed.
 """
 
 from __future__ import annotations
@@ -38,19 +37,19 @@ from src.views.theme import Colors, Motion, Radius, Space, make_label, qcolor
 
 WIDTH = 420
 _BLUR, _DY, _ALPHA = 24, 8, 0.16
-_DIM = 0.32          # opacity of the dimming once fully shown
-_RISE = 8            # the card rises this far while it fades in
+_DIM = 0.32          # opacity of the dark background
+_RISE = 8            # pixels the card moves up while it appears
 
 
 class ConfirmDialog(QWidget):
-    """Confirmation drawn inside the window over a dimmed background.
+    """Confirmation dialog drawn inside the window over a dark background.
 
     Args:
-        parent: Any widget of the window it covers.
+        parent: Any widget of the window.
         title: Question asked.
-        body: Explanation under the title.
+        body: Text under the title.
         action: Text of the confirm button.
-        destructive: Red confirm button, and the focus starts on Cancel.
+        destructive: If True, the button is red and the focus starts on Cancel.
     """
     def __init__(self, parent: QWidget, title: str, body: str, action: str, *, destructive: bool = False):
         window = parent.window()
@@ -105,18 +104,18 @@ class ConfirmDialog(QWidget):
 
     # ------------------------------------------------------------------ API
     def open(self) -> None:
-        """Fades the overlay in without waiting (`exec` waits for the answer)."""
+        """Shows the dialog without waiting (`exec` waits for the answer)."""
         self._previous_focus = QApplication.focusWidget()
         self._place()
         self._snapshot = self.card.grab()
-        self.card.hide()                 # the snapshot stands in for it while it fades in
+        self.card.hide()                 # an image of the card is shown during the fade
         self.show()
         self.raise_()
         self.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animate(1.0, Motion.BASE, Motion.OUT)
 
     def exec(self) -> bool:
-        """Shows the overlay and waits; True when the user confirms."""
+        """Shows the dialog and waits. Returns True if the user confirms."""
         self.open()
         self._loop = QEventLoop(self)
         self._loop.exec()
@@ -135,18 +134,18 @@ class ConfirmDialog(QWidget):
 
     @staticmethod
     def ask(parent: QWidget, title: str, body: str, action: str, *, destructive: bool = False) -> bool:
-        """Asks for confirmation and returns the answer (the dialog deletes itself once faded out)."""
+        """Asks for confirmation and returns the answer (the dialog deletes itself after closing)."""
         dialog = ConfirmDialog(parent, title, body, action, destructive=destructive)
         dialog._delete_when_closed = True
         return dialog.exec()
 
     def _finish(self, accepted: bool) -> None:
         if not self.isVisible() or self.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents):
-            return               # already answered: it is fading out
+            return               # already answered
         self._accepted = accepted
         self._snapshot = self.card.grab()
         self.card.hide()
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)   # the window is usable at once
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)   # the window can be used at once
         if self._previous_focus is not None and self._previous_focus.isVisible():
             self._previous_focus.setFocus(Qt.FocusReason.OtherFocusReason)
         self._animate(0.0, Motion.FAST, Motion.IN)
@@ -163,7 +162,7 @@ class ConfirmDialog(QWidget):
 
     @Slot()
     def _on_fade_finished(self) -> None:
-        if self._shown >= 1.0:           # faded in: the real card takes over, with the focus
+        if self._shown >= 1.0:           # fade finished: show the real card with the focus
             self.card.show()
             self._snapshot = QPixmap()
             self._initial_focus.setFocus(Qt.FocusReason.OtherFocusReason)
@@ -175,7 +174,7 @@ class ConfirmDialog(QWidget):
 
     # ------------------------------------------------------------------ geometry
     def card_rect(self) -> QRect:
-        """Returns the card's geometry, centred in the window."""
+        """Returns the position and size of the card, centred in the window."""
         height = self._card_layout.totalHeightForWidth(WIDTH)
         rect = QRect(0, 0, WIDTH, height)
         rect.moveCenter(self.rect().center())
@@ -184,29 +183,29 @@ class ConfirmDialog(QWidget):
     def _place(self) -> None:
         self.setGeometry(self._window.rect())
         self.card.setGeometry(self.card_rect())
-        self._card_layout.activate()     # laid out before the first snapshot, while still hidden
+        self._card_layout.activate()     # calculate the layout before the first image
 
     def eventFilter(self, watched, event) -> bool:
-        """Keeps the overlay covering the window when the window is resized."""
+        """Keeps the dialog covering the whole window when it is resized."""
         if watched is self._window and event.type() == QEvent.Type.Resize and self.isVisible():
             self._place()
         return False
 
     # ------------------------------------------------------------------ input: the overlay is modal
     def mousePressEvent(self, event) -> None:
-        """Swallows clicks outside the card: the overlay is modal."""
+        """Ignores the clicks outside the card."""
         event.accept()
 
     def mouseReleaseEvent(self, event) -> None:
-        """Swallows clicks outside the card: the overlay is modal."""
+        """Ignores the clicks outside the card."""
         event.accept()
 
     def wheelEvent(self, event) -> None:
-        """Swallows scrolling: the content behind must not move."""
+        """Ignores scrolling, so the content behind does not move."""
         event.accept()
 
     def keyPressEvent(self, event) -> None:
-        """Esc cancels; Enter presses the focused button."""
+        """Esc cancels and Enter presses the focused button."""
         if event.key() == Qt.Key.Key_Escape:
             self.reject()
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -222,7 +221,7 @@ class ConfirmDialog(QWidget):
 
     # ------------------------------------------------------------------ painting
     def paintEvent(self, event) -> None:
-        """Paints the dimmed background, the card's shadow and the card (its snapshot while fading)."""
+        """Paints the dark background, the shadow and the card (an image of it during the fade)."""
         painter = QPainter(self)
         shown = self._shown
         painter.fillRect(self.rect(), qcolor(Colors.N900, _DIM * shown))

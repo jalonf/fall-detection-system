@@ -1,20 +1,15 @@
-"""Transition between two pages of a stack: a horizontal slide, or a cross-fade.
+"""Animation between two pages of a stack: a horizontal slide or a fade.
 
-The one transition of the interface, used between the application's screens (sign-in and dashboard),
-the dashboard's tabs, sign-in and sign-up, the patients list and the new patient form, and the steps
-of a multi-step form.
+It is used for every page change: between screens, tabs, sign-in and sign-up, the patient list
+and the new patient form, and the steps of a form.
 
-An overlay laid over the stack paints snapshots of the pages, moving them a few pixels and fading
-them with painted opacity, then uncovers the real page. No graphics effects are used. One animated
-value, `progress` (0 to 1), drives everything.
+A layer over the stack paints images of the pages, moving and fading them, and then shows the
+real page. Everything is controlled by one animated value, `progress` (0 to 1).
 
-* Slide (`crossfade=False`): the fades are staggered rather than crossed: the old page is gone
-  within the first part of the slide and the new one fades in after it, over `background`, so the
-  two are never seen on top of each other. It decelerates (`Motion.OUT`): the new page arrives
-  quickly and settles gently.
-* Cross-fade (`crossfade=True`): the new page is already the real, live one underneath (a running
-  video keeps playing) and only the snapshot of the old page fades out over it, on a symmetrical
-  curve (`Motion.FADE`), so the old page neither vanishes at once nor lingers.
+* Slide (`crossfade=False`): the old page disappears first and then the new one appears, so the
+  two are never seen on top of each other.
+* Fade (`crossfade=True`): the new page is already shown underneath (a video keeps playing) and
+  only the image of the old page fades out over it.
 """
 
 from __future__ import annotations
@@ -34,22 +29,22 @@ from PySide6.QtWidgets import QStackedWidget, QWidget
 
 from src.views.theme import Colors, Motion
 
-_OUT_UNTIL = 0.35      # slide: the old page has faded out at this point (0..1)
-_IN_FROM = 0.2         # and the new one starts to fade in here
+_OUT_UNTIL = 0.35      # slide: the old page is gone at this point (0..1)
+_IN_FROM = 0.2         # and the new one starts to appear here
 
 
 class PageTransition(QWidget):
-    """Overlay that slides or cross-fades between two pages of a QStackedWidget.
+    """Layer that slides or fades between two pages of a QStackedWidget.
 
     Args:
-        parent: The stack's parent: the overlay is laid over the stack, in its parent's coordinates.
-        background: Slide: colour painted behind the snapshots (the surface the pages sit on).
-        shift: How far, in pixels, the pages move (0: they do not move).
-        duration: Length of the transition, in ms.
-        crossfade: Cross-fade over the live new page instead of sliding (see the module docstring).
+        parent: Parent of the stack (the layer is placed over the stack).
+        background: Colour behind the pages during a slide.
+        shift: Pixels the pages move (0: they do not move).
+        duration: Duration of the animation, in ms.
+        crossfade: Fade instead of slide (see the top of the file).
 
     Signals:
-        finished: The transition ended (or was cut short) and the new page is the current one.
+        finished: The animation ended and the new page is the current one.
     """
     finished = Signal()
 
@@ -82,21 +77,21 @@ class PageTransition(QWidget):
 
     # ------------------------------------------------------------------ API
     def is_running(self) -> bool:
-        """True while a transition is in progress."""
+        """True while an animation is running."""
         return self._animation.state() == QAbstractAnimation.State.Running
 
     def slide(self, stack: QStackedWidget, target: QWidget, forward: bool = True) -> None:
-        """Makes `target` the current page of `stack`, animating the change when the stack is visible.
+        """Changes the current page of `stack` to `target`, with an animation if it is visible.
 
         Args:
             stack: The stack.
-            target: One of its pages.
-            forward: Slide: the new page comes from the right (False: from the left).
+            target: One of the pages of the stack.
+            forward: If True the new page comes from the right, otherwise from the left.
         """
         current = stack.currentWidget()
         if current is target:
             return
-        self.finish()               # a transition still running ends now
+        self.finish()               # end any animation that is still running
         if not stack.isVisible() or current is None:
             stack.setCurrentWidget(target)
             self.finished.emit()
@@ -110,8 +105,8 @@ class PageTransition(QWidget):
             if layout is not None:
                 layout.activate()
             stack.setCurrentWidget(target)
-            # Pages that lay themselves out on resize (the step forms) post further layout requests
-            # when shown: apply them, so the snapshot is the page as it will look.
+            # Some pages (the step forms) update their layout when shown, so it is applied
+            # first and the image looks like the final page.
             for _ in range(3):
                 QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
             self._to = target.grab()
@@ -124,7 +119,7 @@ class PageTransition(QWidget):
         self._animation.start()
 
     def finish(self) -> None:
-        """Ends a running transition at once (its new page is already the current one)."""
+        """Ends the running animation straight away."""
         if self.is_running():
             self._animation.stop()
             self._on_finished()
@@ -138,7 +133,7 @@ class PageTransition(QWidget):
         self.finished.emit()
 
     def paintEvent(self, event) -> None:
-        """Paints the snapshots at their current offset and opacity."""
+        """Paints the images of the pages with their current position and opacity."""
         painter = QPainter(self)
         progress = self._progress
         offset = self._shift * self._direction

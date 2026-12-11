@@ -1,7 +1,7 @@
-"""Toasts: every success and error message the user sees (except the fall alert and inline errors).
+"""Toasts: the success and error messages shown in the corner of the window.
 
-`ToastHost` lives in the top-level window, so toasts survive navigation between screens.
-Each `Toast` is painted entirely (no child widgets) and animates its own opacity and offset.
+`ToastHost` belongs to the main window, so the toasts stay when the screen changes. Each `Toast`
+is painted by itself and animates its opacity and position.
 """
 
 from __future__ import annotations
@@ -55,10 +55,10 @@ _DEDUP_SECONDS = 2.0
 
 
 class Toast(QWidget):
-    """One painted notification card that fades in and out.
+    """A notification card that appears and disappears with a fade.
 
     Signals:
-        closed: It finished fading out and is about to be deleted.
+        closed: It has disappeared and will be deleted.
     """
     closed = Signal()
 
@@ -113,14 +113,14 @@ class Toast(QWidget):
     # ------------------------------------------------------------------ content
     @property
     def title(self) -> str:
-        """Title, with the repetition count ("×2") when the same message arrived again."""
+        """Title, with the number of repetitions ("×2") if the same message arrived again."""
         return self._base_title if self._count == 1 else f"{self._base_title} ×{self._count}"
 
     def _lines(self) -> tuple[str, ...]:
         return wrap_text(self.message, Type.font("body"), _TEXT_WIDTH, 3)
 
     def card_height(self) -> int:
-        """Returns the card's height for its title and wrapped message."""
+        """Returns the height of the card for its title and message."""
         lines = self._lines()
         height = _PAD_TOP + Type.line_height("title-sm") + _PAD_BOTTOM
         if lines:
@@ -132,7 +132,7 @@ class Toast(QWidget):
         self.setAccessibleName(f"{self.title}. {self.message}")
 
     def card_offset(self) -> tuple[int, int]:
-        """Position of the card inside the widget (the rest is room for the shadow)."""
+        """Position of the card inside the widget (the rest is space for the shadow)."""
         return _MARGIN_X, _MARGIN_TOP
 
     def _close_rect(self) -> QRect:
@@ -145,11 +145,11 @@ class Toast(QWidget):
         self.raise_()
         self._run(1.0, 0.0, Motion.OUT, Motion.BASE)
         self._start_timer(self._duration)
-        # No QAccessible "Alert" event here: on Windows Qt plays the system "Asterisk" sound for it.
-        # Screen readers still get the toast (and its accessible name) when it is shown.
+        # No accessibility "Alert" event, because on Windows it plays a sound. Screen readers
+        # still read the toast when it is shown.
 
     def bump(self) -> None:
-        """The same message arrived again: count it and restart the timer."""
+        """Counts the same message again and restarts the timer."""
         self._count += 1
         self.created = time.monotonic()
         self._relayout()
@@ -158,7 +158,7 @@ class Toast(QWidget):
 
     @Slot()
     def dismiss(self) -> None:
-        """Fades the toast out; it deletes itself at the end."""
+        """Hides the toast with a fade (it deletes itself at the end)."""
         if self._closing:
             return
         self._closing = True
@@ -166,11 +166,11 @@ class Toast(QWidget):
         self._run(0.0, -4.0, Motion.IN, Motion.FAST)
 
     def is_closing(self) -> bool:
-        """True once it has started fading out."""
+        """True if it is disappearing."""
         return self._closing
 
     def _run(self, opacity: float, offset: float, curve, duration: int) -> None:
-        """Animates the opacity and the vertical offset from where they are now (so nothing jumps)."""
+        """Animates the opacity and the vertical position from their current values."""
         self._animation.stop()
         for animation, start, end in ((self._fade, self._opacity, opacity), (self._slide, self._offset, offset)):
             animation.setDuration(duration)
@@ -282,7 +282,7 @@ class Toast(QWidget):
 
 
 class ToastHost(QObject):
-    """One per top-level window. Stacks up to three toasts in the top-right corner."""
+    """One for each window. Shows up to three toasts in the top-right corner."""
 
     def __init__(self, window: QWidget):
         super().__init__(window)
@@ -298,7 +298,7 @@ class ToastHost(QObject):
 
     @classmethod
     def for_widget(cls, widget: QWidget) -> ToastHost:
-        """Returns the toast host of a widget's window, creating it the first time.
+        """Returns the toast host of the window of a widget (it is created the first time).
 
         Args:
             widget: Any widget of the window.
@@ -314,8 +314,8 @@ class ToastHost(QObject):
         Args:
             kind: "success", "info", "warning" or "error".
             message: Text of the toast.
-            title: Title; None uses the kind's default.
-            duration_ms: Time on screen; None uses the kind's default.
+            title: Title. If None, the default title of the kind.
+            duration_ms: Time on screen. If None, the default time of the kind.
 
         Returns:
             The toast shown.
@@ -345,8 +345,8 @@ class ToastHost(QObject):
 
         Args:
             message: Text of the toast.
-            title: Title; None uses the default.
-            duration_ms: Time on screen; None uses the default.
+            title: Title. If None, the default one.
+            duration_ms: Time on screen. If None, the default one.
 
         Returns:
             The toast shown.
@@ -354,18 +354,18 @@ class ToastHost(QObject):
         return self.notify("success", message, title=title, duration_ms=duration_ms)
 
     def dismiss_all(self) -> None:
-        """Fades out every toast."""
+        """Hides all the toasts."""
         for toast in list(self._toasts):
             toast.dismiss()
 
     def set_top_inset(self, pixels: int) -> None:
-        """Stacks the toasts downwards from `pixels` below the top edge, newest first."""
+        """Places the toasts `pixels` below the top edge, the newest first."""
         if pixels != self._inset:
             self._inset = pixels
             self._reposition()
 
     def toasts(self) -> list[Toast]:
-        """Returns the toasts on screen that are not fading out."""
+        """Returns the toasts on screen that are not disappearing."""
         return [toast for toast in self._toasts if not toast.is_closing()]
 
     # ------------------------------------------------------------------ placement
@@ -390,11 +390,11 @@ class ToastHost(QObject):
             toast.raise_()
 
     def eventFilter(self, watched, event) -> bool:
-        """Repositions the toasts on resize and keeps them above new child widgets."""
+        """Moves the toasts when the window is resized and keeps them above new widgets."""
         if watched is self._window:
             if event.type() == QEvent.Type.Resize:
                 self._reposition()
             elif event.type() == QEvent.Type.ChildAdded and self._toasts:
-                # Something new (e.g. a confirmation dialog's overlay) may cover the toasts.
+                # A new widget (for example a confirmation dialog) could cover the toasts
                 self._raise_timer.start()
         return False

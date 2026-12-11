@@ -1,4 +1,4 @@
-"""Spinner painting: a 270-degree arc with a 2 px stroke, rotated by an endless animation."""
+"""Loading spinner: a 270 degree arc that keeps rotating."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ from PySide6.QtGui import QColor, QPainter, QPen
 
 
 def paint_arc(painter: QPainter, rect: QRectF, angle: float, color: str, stroke: float = 2.0) -> None:
-    """Paints one frame of the spinner: a 270-degree arc.
+    """Paints one frame of the spinner (a 270 degree arc).
 
     Args:
         painter: Painter to draw with.
         rect: Square the arc fits in.
         angle: Rotation, in degrees.
-        color: Colour token.
+        color: Colour.
         stroke: Line width.
     """
     painter.save()
@@ -27,7 +27,7 @@ def paint_arc(painter: QPainter, rect: QRectF, angle: float, color: str, stroke:
 
 
 def make_rotation(parent, slot) -> QVariantAnimation:
-    """Endless 0-360 rotation, one turn per second, calling `slot(angle)`."""
+    """Creates an animation that rotates from 0 to 360 once per second and calls `slot(angle)`."""
     animation = QVariantAnimation(parent)
     animation.setStartValue(0.0)
     animation.setEndValue(360.0)

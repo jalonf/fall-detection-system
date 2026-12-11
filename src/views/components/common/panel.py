@@ -1,4 +1,4 @@
-"""Panel: square N0 surface, N200 border, a 48 px N50 header band and an optional 56 px footer."""
+"""Panel: a white box with border, a 48 px header and an optional 56 px footer."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ from src.views.theme import Colors, Size, Space, make_label
 
 
 class Panel(QWidget):
-    """Container with a title, an optional subtitle / counter and an actions slot on the right.
+    """Box with a title, an optional subtitle or counter, and actions on the right.
 
-    The body has 16 px of padding, or none when `flush` (video stage, tables).
+    The content has 16 px of padding, or none if `flush` is True (video, tables).
     """
 
     def __init__(self, title: str, *, subtitle: str = "", flush: bool = False, footer: bool = False,
@@ -65,7 +65,7 @@ class Panel(QWidget):
         """Changes the text next to the title.
 
         Args:
-            text: The new subtitle (or counter).
+            text: New subtitle (or counter).
         """
         if text != self.subtitle_label.text():
             self.subtitle_label.setText(text)
@@ -79,17 +79,17 @@ class Panel(QWidget):
         self._actions.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
 
     def body_layout(self) -> QVBoxLayout:
-        """Returns the layout where the panel's content goes."""
+        """Returns the layout for the content of the panel."""
         return self._body_layout
 
     def footer_layout(self) -> QHBoxLayout:
-        """Returns the footer's layout (the panel must be created with `footer=True`)."""
+        """Returns the layout of the footer (only if the panel was created with `footer=True`)."""
         assert self._footer_layout is not None, "the panel was created without a footer"
         return self._footer_layout
 
     # ------------------------------------------------------------------ painting
     def paintEvent(self, event) -> None:
-        """Paints the surface, the header band and the borders (filled, so they stay crisp at any scale)."""
+        """Paints the background, the header and the borders."""
         painter = QPainter(self)
         rect = self.rect()
         painter.fillRect(rect, QColor(Colors.N200))

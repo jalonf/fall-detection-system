@@ -1,7 +1,7 @@
-"""Button of the design system.
+"""Button of the application.
 
-The stylesheet draws the bevel (fill, border, focus ring); the button paints its icon and
-text itself so the 8 px icon gap, the loading spinner and a stable width are exact.
+The stylesheet draws the background and the border, and the button paints the icon and the text
+itself, so the spacing, the loading spinner and the width are always right.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ _GAP = 8
 
 
 class Button(QPushButton):
-    """Push button with a variant and a size; focus comes from the keyboard only.
+    """Button with a variant and a size. It only gets the focus from the keyboard.
 
     Args:
         text: Label.
@@ -77,7 +77,7 @@ class Button(QPushButton):
         return self._variant
 
     def set_variant(self, variant: str) -> None:
-        """Changes the variant (and the stylesheet's look).
+        """Changes the variant (and its style).
 
         Args:
             variant: primary, secondary, ghost, link, danger, on-dark or segment.
@@ -98,13 +98,13 @@ class Button(QPushButton):
             self.update()
 
     def reserve_width(self, *texts: str) -> None:
-        """Keeps the button as wide as its longest text, so changing the text never resizes it."""
+        """Makes the button as wide as its longest text, so its size does not change with the text."""
         metrics = QFontMetrics(self._font())
         self._reserved = max(metrics.horizontalAdvance(text) for text in texts) if texts else 0
         self.updateGeometry()
 
     def set_loading(self, loading: bool, text: str | None = None) -> None:
-        """Disables the button, optionally changes its text and shows a spinner in place of the icon."""
+        """Disables the button, can change its text and shows a spinner instead of the icon."""
         if loading == self._loading:
             if loading and text:
                 self.setText(text)
@@ -149,14 +149,14 @@ class Button(QPushButton):
         return QSize(width, height)
 
     def minimumSizeHint(self) -> QSize:
-        """The button never shrinks below its preferred size."""
+        """The button is never smaller than its preferred size."""
         return self.sizeHint()
 
     # ------------------------------------------------------------------ painting
     @Slot()
     def _advance_spinner(self) -> None:
         self._frame = (self._frame + 1) % len(self._frames)
-        self.update()   # repaint only; setIcon would post a relayout every frame
+        self.update()   # only repaint (setIcon would update the layout on every frame)
 
     def _text_color(self) -> str:
         if not self.isEnabled():
@@ -166,7 +166,7 @@ class Button(QPushButton):
         return _TEXT.get(self._variant, Colors.N900)
 
     def paintEvent(self, event) -> None:
-        """Paints the bevel from the stylesheet, then the icon (or spinner) and the text."""
+        """Paints the background from the stylesheet, then the icon (or spinner) and the text."""
         painter = QStylePainter(self)
         option = QStyleOptionButton()
         self.initStyleOption(option)
@@ -223,7 +223,7 @@ class Button(QPushButton):
 
 def make_button(text: str, variant: str = "secondary", size: str = "md", icon: str | None = None,
                 *, tooltip: str = "", accessible_name: str = "", parent: QWidget | None = None) -> Button:
-    """Factory for the design system's buttons."""
+    """Creates a button of the application."""
     button = Button(text, variant, size, icon, parent)
     if tooltip:
         button.setToolTip(tooltip)

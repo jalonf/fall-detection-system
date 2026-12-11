@@ -1,1 +1,1 @@
-"""Design-system widgets shared by every screen."""
+"""Basic widgets used by all the screens."""

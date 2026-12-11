@@ -1,6 +1,6 @@
-"""Badge: 20 px tall, overline text on a tinted fill with a border of the same hue, painted.
+"""Badge: a small 20 px label with a coloured background and border.
 
-The border keeps a badge readable on any surface, including the red card of a fall alert.
+The border makes it readable on any background, also on the red card of a fall alert.
 """
 
 from __future__ import annotations
@@ -17,13 +17,13 @@ RISK_VARIANTS = {"LOW": "success", "MEDIUM": "warning", "HIGH": "danger"}
 
 
 def risk_badge(level: str) -> tuple[str, str]:
-    """Text and variant of a patient's risk badge.
+    """Returns the text and variant of the risk badge of a patient.
 
     Args:
         level: "LOW", "MEDIUM" or "HIGH".
 
     Returns:
-        ("RIESGO ALTO", "danger"), for example; an unknown level is neutral.
+        For example ("RIESGO ALTO", "danger"). An unknown level is neutral.
     """
     return Monitor.RISK_BADGE.format(level=risk_level_label(level).upper()), RISK_VARIANTS.get(level, "neutral")
 
@@ -41,7 +41,7 @@ _PADDING = 8
 
 
 class Badge(QWidget):
-    """Small painted label with a colour variant (neutral, info, success, warning, danger...).
+    """Small label with a colour variant (neutral, info, success, warning, danger...).
 
     Args:
         text: Text, already in upper case.
@@ -73,7 +73,7 @@ class Badge(QWidget):
         self.update()
 
     def text(self) -> str:
-        """Returns the badge's text."""
+        """Returns the text of the badge."""
         return self._text
 
     @staticmethod
@@ -81,15 +81,15 @@ class Badge(QWidget):
         """Returns the width a badge needs for a text.
 
         Args:
-            text: The badge's text.
+            text: Text of the badge.
 
         Returns:
-            The width in pixels, padding included.
+            Width in pixels (with padding).
         """
         return QFontMetrics(Type.font("overline")).horizontalAdvance(text) + 2 * _PADDING
 
     def sizeHint(self) -> QSize:
-        """Preferred size: the text's width and the fixed height."""
+        """Preferred size: width of the text and fixed height."""
         return QSize(self.width_for(self._text), HEIGHT)
 
     def paintEvent(self, event) -> None:
