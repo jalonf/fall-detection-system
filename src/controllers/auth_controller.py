@@ -14,21 +14,19 @@ logger = logging.getLogger(__name__)
 class AuthController(QObject):
     """Handles sign-in and sign-up for the AuthView.
 
-    It is a QObject living in the GUI thread, like the monitoring controllers, so its
-    handlers are real Qt slots. It answers every request synchronously, with `show_error`,
-    `show_signed_in` or `show_account_created` on the view.
+    It answers each request straight away by calling `show_error`, `show_signed_in` or
+    `show_account_created` on the view.
 
     Args:
-        view: The AuthView whose `login_requested` / `register_requested` it handles.
-        on_auth_success: Called with the User once they have signed in or signed up (the
-            coordinator decides when the next screen opens).
+        view: The AuthView it listens to.
+        on_auth_success: Called with the User after signing in or signing up.
     """
     def __init__(self, view, on_auth_success):
         super().__init__()
         self.view = view
         self.on_auth_success = on_auth_success
         
-        # Connect native view signals to controller methods
+        # Connect the view's signals to this controller
         self.view.login_requested.connect(self.handle_login)
         self.view.register_requested.connect(self.handle_register)
 
@@ -36,7 +34,7 @@ class AuthController(QObject):
 
     @Slot(str, str)
     def handle_login(self, email, password):
-        """Handles user login."""
+        """Checks the e-mail and password and signs the user in."""
         logger.info("The controller is about to handle the login process")
         if not email or not password:
             logger.warning("Login attempt failed: missing required fields")
@@ -52,12 +50,12 @@ class AuthController(QObject):
             logger.warning("Authentication failed: invalid credentials provided")
             self.view.show_error(Messages.BAD_CREDENTIALS)
 
-    @Slot(object)      # RegistrationData (a Python object, as in AuthView.register_requested)
+    @Slot(object)      # RegistrationData
     def handle_register(self, data: RegistrationData):
-        """Creates the caregiver's account. Their patients are added afterwards, on the Patients page."""
+        """Creates a new caregiver account (patients are added later, on the Patients page)."""
         logger.info("The controller is about to handle the registration process for: %s", data.email)
 
-        # Administrators are created with `python -m src.create_admin`, never from the sign-up form.
+        # Administrators can only be created with `python -m src.create_admin`.
         if data.role not in SIGNUP_ROLES:
             logger.warning("Registration rejected: role %r cannot be chosen when signing up", data.role)
             self.view.show_error(Messages.INVALID_ROLE, RegistrationField.ROLE)

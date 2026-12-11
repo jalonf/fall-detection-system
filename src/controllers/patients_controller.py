@@ -1,4 +1,4 @@
-"""Controller of the Patients page: lists, adds and deletes the caregiver's patients."""
+"""Controller of the Patients page: list, add and delete patients."""
 
 import logging
 
@@ -12,19 +12,18 @@ from src.strings import Messages
 
 logger = logging.getLogger(__name__)
 
-# Used when the risk level cannot be calculated: the strictest monitoring.
+# Used if the risk level cannot be calculated (the strictest monitoring)
 FALLBACK_RISK_LEVEL = DEFAULT_RISK_LEVEL
 
 
 class PatientsController(QObject):
     """Handles the Patients page (`PatientsPage`) of a caregiver.
 
-    Like the other controllers it lives in the GUI thread and answers each request synchronously.
-    Each new patient's risk level is calculated here from their health questionnaire.
+    The risk level of each new patient is calculated here from the health questionnaire.
 
     Args:
-        page: The Patients page whose requests it handles.
-        caregiver: The signed-in caregiver; they only ever see and change their own patients.
+        page: The Patients page.
+        caregiver: The signed-in caregiver. They can only see and change their own patients.
     """
 
     def __init__(self, page, caregiver):
@@ -38,20 +37,20 @@ class PatientsController(QObject):
 
     @Slot()
     def refresh(self) -> None:
-        """Loads the caregiver's patients into the page (also after each fall stored while monitoring)."""
+        """Loads the caregiver's patients into the page."""
         self.page.set_patients(self.patient_repo.get_summaries(self.caregiver))
 
     def _assess_risk(self, answers: dict[str, float]) -> str:
-        """Risk level of the patient. If it cannot be calculated, the strictest monitoring is used."""
+        """Calculates the patient's risk level, or uses the strictest one if it fails."""
         try:
             return self.risk_assessor.assess(answers).level
-        except Exception:   # whatever the cause (missing model, bad answers), the patient is still added
+        except Exception:   # the patient is added anyway (missing model, wrong answers...)
             logger.exception("The risk level could not be calculated; using %s to be safe", FALLBACK_RISK_LEVEL)
             return FALLBACK_RISK_LEVEL
 
-    @Slot(object)      # PatientFormData (a Python object, as in PatientsPage.add_requested)
+    @Slot(object)      # PatientFormData
     def add_patient(self, data: PatientFormData) -> None:
-        """Calculates the new patient's risk level and saves them."""
+        """Calculates the new patient's risk level and saves the patient."""
         risk_level = self._assess_risk(data.risk_answers)
         patient = self.patient_repo.create_patient(self.caregiver, data.name, risk_level, data.medical_notes)
         if patient is None:
@@ -63,7 +62,7 @@ class PatientsController(QObject):
 
     @Slot(int)
     def delete_patient(self, patient_id: int) -> None:
-        """Deletes one of the caregiver's patients and their stored falls."""
+        """Deletes a patient and their saved falls."""
         patient = self.patient_repo.get_patient(patient_id, self.caregiver)
         name = patient.name if patient is not None else ""
         if not self.patient_repo.delete_patient(patient_id, self.caregiver):

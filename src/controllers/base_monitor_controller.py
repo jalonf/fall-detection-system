@@ -17,44 +17,37 @@ logger = logging.getLogger(__name__)
 
 
 class BaseMonitorController(QObject):
-    """Creates, connects and stops the threads of each monitoring, and shows what they report.
+    """Creates, connects and stops the threads of each monitoring session.
 
-    Every monitoring ("Start" → "Stop", or the end of a video file) has three threads, or two in
-    test mode, all owned by this controller, so none of them creates or stops another:
+    Each session (from "Iniciar" to "Detener", or until a video ends) uses three threads, or two
+    in test mode. This controller creates and stops all of them:
 
-    * `VideoThread`: reads the camera or the video file and processes each frame;
-    * `FallDetectionThread`: receives the poses from the video thread and emits `fall_detected`;
-    * `AlertThread`: stores each fall and e-mails it (not in test mode, which has no alert thread).
+    * `VideoThread`: reads the camera or the video file and processes each frame.
+    * `FallDetectionThread`: gets the poses from the video thread and emits `fall_detected`.
+    * `AlertThread`: saves each fall and sends the e-mail (not used in test mode).
 
-    When the fall detection thread reports a fall, this controller shows it and gives it to the
-    alert thread together with the frame on screen as the capture. This controller is a QObject
-    living in the GUI thread, so every signal of those threads connected to its slots runs here,
-    in the GUI thread.
+    When a fall is detected, the controller shows it and passes it to the alert thread with the
+    current frame as the capture. The controller lives in the GUI thread, so its slots run there.
 
-    Stopping never blocks the interface: `stop_camera` only asks the video thread to stop, and
-    the other threads are closed and the view reset when its `finished` signal arrives (the same
-    path covers the end of a video file and a camera that disconnects). Only `shutdown`, used when
-    signing out or closing the window, waits for it.
+    Stopping does not block the interface: `stop_camera` only asks the video thread to stop, and
+    the rest is done when its `finished` signal arrives. Only `shutdown` (sign out or closing the
+    window) waits for the thread.
 
-    Subclasses extend `_show_frame` to show more of each processed frame, and `_camera_strategy`
-    to change how the camera is monitored.
-
-    Signing out is not handled here: the dashboard around the monitoring page reports it to the
-    coordinator, which stops this controller (`shutdown`) before leaving the screen.
+    Subclasses can extend `_show_frame` and `_camera_strategy`.
 
     Signals:
-        fall_stored: A fall of the patient has just been stored (never in test mode). The
-            coordinator connects it to the Patients page's controller, which reloads the counts.
+        fall_stored: A fall has been saved (never in test mode). The Patients page uses it to
+            update its counts.
 
     Args:
-        view: The monitoring page it drives.
+        view: The monitoring page.
         current_user: The signed-in user (the alert e-mails go to them).
-        patient: Their patient, or None (then nothing is stored).
+        patient: The monitored patient, or None (then nothing is saved).
     """
 
     fall_stored = Signal()
 
-    # Each fall is stored and e-mailed to the caregiver. False in test mode (administrators).
+    # Save and e-mail each fall. False in test mode (administrators).
     SENDS_ALERTS = True
 
     def __init__(self, view, current_user, patient: Patient | None):
@@ -62,13 +55,13 @@ class BaseMonitorController(QObject):
         self.view = view
         self.user = current_user
         self.patient = patient
-        # The threads of the current monitoring (None while not monitoring), created in `_start`.
+        # Threads of the current session (None when nothing is running). Created in `_start`.
         self.video_thread: VideoThread | None = None
         self.fall_detection_thread: FallDetectionThread | None = None
         self.alert_thread: AlertThread | None = None
         self._waiting_first_frame = False
         self._closed = False
-        self._last_frame: QImage | None = None   # the frame on screen: the capture of a fall
+        self._last_frame: QImage | None = None   # frame on screen, used as the fall's capture
 
         self.view.start_requested.connect(self.start_camera)
         self.view.stop_requested.connect(self.stop_camera)
@@ -79,7 +72,7 @@ class BaseMonitorController(QObject):
     # ------------------------------------------------------------------ start / stop
     @Slot(int)
     def start_camera(self, camera_index):
-        """Starts monitoring a camera, unless a source is already running.
+        """Starts monitoring a camera (if nothing else is running).
 
         Args:
             camera_index: OpenCV index of the camera chosen in the view.
@@ -91,12 +84,12 @@ class BaseMonitorController(QObject):
         self._start(camera_index, self._camera_strategy(), Messages.STARTING_CAMERA.format(index=camera_index))
 
     def _camera_strategy(self) -> MonitoringStrategy:
-        """The patient's risk level picks the camera settings and the model (HIGH if it is unknown)."""
+        """Camera settings and model for the patient's risk level (HIGH if unknown)."""
         return strategy_for(getattr(self.patient, "risk_level", None))
 
     @Slot()
     def stop_camera(self):
-        """Asks the video thread to stop. Returns at once; `_on_video_thread_finished` does the rest."""
+        """Asks the video thread to stop. The rest is done in `_on_video_thread_finished`."""
         if self.video_thread is None or self.video_thread.isInterruptionRequested():
             return
 
@@ -105,9 +98,9 @@ class BaseMonitorController(QObject):
         self.view.set_stopping()
 
     def shutdown(self):
-        """Stops every thread, waiting for the video thread. For logging out and closing the window.
+        """Stops all the threads and waits for the video thread. Used when signing out or closing.
 
-        Falls already handed to the alert thread are still stored and e-mailed in the background.
+        Falls already sent to the alert thread are still saved and e-mailed in the background.
         """
         self._closed = True
         video_thread, self.video_thread = self.video_thread, None
@@ -118,7 +111,7 @@ class BaseMonitorController(QObject):
         self._stop_other_threads()
 
     def _start(self, source: int | str, strategy: MonitoringStrategy, message: str):
-        """Starts a monitoring: creates its threads (two in test mode), connects their signals and starts them.
+        """Starts a session: creates the threads, connects their signals and starts them.
 
         Args:
             source: Camera index (int) or video file path (str).
@@ -126,37 +119,35 @@ class BaseMonitorController(QObject):
             message: What to write in the event log.
         """
         self._waiting_first_frame = True
-        self._last_frame = None   # a fall's capture never comes from an earlier monitoring
+        self._last_frame = None   # do not reuse a frame from the previous session
 
-        # 1. Create the threads: the fall detector, the video thread that feeds it, and the alerts.
+        # 1. Create the threads
         self.fall_detection_thread = FallDetectionThread(strategy.model_path, strategy.fps)
         self.video_thread = VideoThread(source, strategy, self.fall_detection_thread)
         if self.SENDS_ALERTS:
             self.alert_thread = AlertThread(self.user, self.patient)
 
-        # 2. Connect their signals before starting them, so no signal is lost. This controller
-        #    lives in the GUI thread, so the methods all run there.
-        self.video_thread.frame_available.connect(self._on_frame_available)        # new frame in the mailbox
+        # 2. Connect the signals before starting the threads, so none is lost
+        self.video_thread.frame_available.connect(self._on_frame_available)        # new frame ready
         self.video_thread.source_failed.connect(self._on_source_failed)             # camera or model failed
-        self.video_thread.finished.connect(self._on_video_thread_finished)          # the monitoring ended
-        self.fall_detection_thread.fall_detected.connect(self._on_fall)             # a fall has just started
+        self.video_thread.finished.connect(self._on_video_thread_finished)          # session ended
+        self.fall_detection_thread.fall_detected.connect(self._on_fall)             # new fall
         if self.alert_thread is not None:
             self.alert_thread.fall_stored.connect(self._on_fall_stored)               # fall saved
             self.alert_thread.notification_sent.connect(self._on_notification_sent)   # e-mail result
 
-        # 3. Start them: the fall detector first (it loads its model while MediaPipe loads in the
-        #    video thread). The alert thread starts by itself with the first fall.
+        # 3. Start them. The fall detector goes first so its model loads at the same time as
+        #    MediaPipe. The alert thread starts by itself with the first fall.
         self.fall_detection_thread.start()
         self.video_thread.start()
         self.view.set_monitoring_state(True)
         self.view.log_event("INFO", message)
 
     def _stop_other_threads(self):
-        """Stops the fall detection thread and closes the alert thread, once the video thread has ended.
+        """Stops the fall detection thread and the alert thread after the video thread ends.
 
-        The video thread waits for the fall model to be loaded before it ends, so stopping the
-        fall detection thread is immediate. The alert thread is closed without waiting: falls it
-        already has are still stored and e-mailed in the background.
+        The alert thread is closed without waiting, so the falls it already has are still saved
+        and e-mailed in the background.
         """
         fall_detection_thread, self.fall_detection_thread = self.fall_detection_thread, None
         if fall_detection_thread is not None:
@@ -167,11 +158,9 @@ class BaseMonitorController(QObject):
 
     # ------------------------------------------------------------------ thread signals
     def _active_sender(self) -> VideoThread | None:
-        """Returns the running video thread when it sent the signal being handled, otherwise None.
+        """Returns the current video thread if it sent the signal, otherwise None.
 
-        Signals still queued from a video thread that was already shut down are ignored; if it
-        has been destroyed, `sender()` is None, so `self.video_thread` being None is checked too.
-        Returning the thread (not a bool) lets callers use it without it being Optional.
+        This ignores signals that were still queued from a thread that has already stopped.
         """
         video_thread = self.video_thread
         return video_thread if video_thread is not None and self.sender() is video_thread else None
@@ -191,7 +180,7 @@ class BaseMonitorController(QObject):
         self._show_frame(packet)
 
     def _show_frame(self, packet: FramePacket):
-        """Shows one processed frame. Subclasses extend this."""
+        """Shows a processed frame. Subclasses can add more to it."""
         self._last_frame = packet.frame
         self.view.update_video_frame(packet.frame)
 
@@ -201,9 +190,9 @@ class BaseMonitorController(QObject):
         if video_thread is None:
             return
 
-        video_thread.wait()   # `finished` is emitted just before the thread ends: let it end
+        video_thread.wait()   # `finished` comes just before the thread really ends
         self.video_thread = None
-        self._stop_other_threads()   # no more poses or falls can come
+        self._stop_other_threads()   # no more poses or falls can arrive
         self.view.set_monitoring_state(False)
         self.view.log_event("INFO", Messages.STREAM_DISCONNECTED)
         self.view.clear_video()
@@ -215,8 +204,8 @@ class BaseMonitorController(QObject):
 
     @Slot(float)
     def _on_fall(self, probability: float):
-        """A fall has just started: show it and, unless in test mode, store it and e-mail it."""
-        # Ignore falls still queued from a monitoring that has already ended.
+        """Shows a new fall and, if not in test mode, saves it and sends the e-mail."""
+        # Ignore falls from a session that has already ended
         if self._closed or self.fall_detection_thread is None or self.sender() is not self.fall_detection_thread:
             return
         logger.warning("Fall detected (%.0f%%)", probability * 100)
@@ -230,13 +219,13 @@ class BaseMonitorController(QObject):
 
     @Slot()
     def _on_fall_stored(self):
-        """A fall is in the database: let the Patients page reload its counts (not after logging out)."""
+        """A fall was saved: tells the Patients page to update its counts."""
         if not self._closed:
             self.fall_stored.emit()
 
     @Slot(bool)
     def _on_notification_sent(self, ok: bool):
-        if self._closed:   # the e-mail can finish after logging out, when the view is gone
+        if self._closed:   # the e-mail may finish after signing out, when the view is gone
             return
         self.view.log_event(
             "INFO", Messages.EMAIL_SENT if ok else Messages.EMAIL_FAILED

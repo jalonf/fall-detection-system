@@ -1,4 +1,4 @@
-"""Controller of the caregivers' and medical staff's monitoring page."""
+"""Controller of the monitoring page for caregivers and medical staff."""
 
 import logging
 
@@ -11,12 +11,11 @@ logger = logging.getLogger(__name__)
 
 
 class MonitorController(BaseMonitorController):
-    """Monitoring controller of caregivers and medical staff.
+    """Monitoring controller for caregivers and medical staff.
 
-    It uses the shared workflow for the patient chosen in the view: the camera follows that
-    patient's risk level, and each fall is stored for them and e-mailed to the user. The patient is
-    read from the database when monitoring starts, not every time the selector changes. The patients
-    themselves are managed by `PatientsController`, on the Patients page.
+    It monitors the patient chosen in the view: the camera uses that patient's risk level, and
+    each fall is saved for them and e-mailed to the user. The patient is read from the database
+    when monitoring starts. Patients are managed by `PatientsController`.
 
     Args:
         view: The MonitorView (monitoring page) it drives.
@@ -29,8 +28,8 @@ class MonitorController(BaseMonitorController):
 
     @Slot(int)
     def start_camera(self, camera_index):
-        """Starts monitoring the patient chosen in the view (never without one: nothing could be stored)."""
-        if self.video_thread is None:      # the patient never changes while a monitoring runs
+        """Starts monitoring the patient chosen in the view (a patient is required)."""
+        if self.video_thread is None:      # the patient cannot change during a session
             patient_id = self.view.selected_patient_id()
             self.patient = None if patient_id is None else self.patient_repo.get_patient(patient_id, self.user)
         if self.patient is None:
