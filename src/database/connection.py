@@ -1,8 +1,7 @@
-"""The SQLite connection shared by the whole application.
+"""SQLite connection used by the whole application.
 
-A module is created only once per program, so `db` is already the single shared connection
-object (a module-level singleton): no class is needed to guarantee it. Peewee keeps one real
-connection per thread behind it, opened on demand.
+Python loads a module only once, so `db` is the same object everywhere (it works as a singleton).
+Peewee opens one real connection per thread when it is needed.
 """
 
 import logging
@@ -13,12 +12,12 @@ from src.paths import DATABASE_FILE
 
 logger = logging.getLogger(__name__)
 
-# WAL journaling (readers do not block the writer), foreign keys, and a 5 s wait when the file is busy.
+# WAL mode (reading does not block writing), foreign keys on, and wait up to 5 s if the file is busy
 db = SqliteDatabase(str(DATABASE_FILE), pragmas={"journal_mode": "wal", "foreign_keys": 1, "busy_timeout": 5000})
 
 
 def init_tables(models: list) -> None:
-    """Creates the tables that do not exist yet, closing the connection afterwards.
+    """Creates the tables that do not exist yet and then closes the connection.
 
     Args:
         models: The Peewee model classes.

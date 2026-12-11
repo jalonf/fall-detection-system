@@ -1,1 +1,1 @@
-"""SQLite persistence through the Peewee ORM: the connection and the models."""
+"""Database: SQLite with the Peewee ORM (connection and models)."""
