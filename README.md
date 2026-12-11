@@ -256,8 +256,6 @@ files next to it) and `app.log` (log).
    ```dotenv
    GMAIL_USER=your-account@gmail.com
    GMAIL_APP_PASSWORD=your-16-character-app-password
-   # Optional: use the more accurate (and slower) pose model (relative to the project root)
-   POSE_LANDMARKER_MODEL_PATH=models/pose/pose_landmarker_heavy.task
    ```
 
 ### Running the application
@@ -407,7 +405,8 @@ from them; the pose models in `models/pose/` are Google's, redistributed unchang
 > https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker
 
 * **Files:** `models/pose/pose_landmarker_full.task` (used by default) and
-  `models/pose/pose_landmarker_heavy.task` (optional, see `POSE_LANDMARKER_MODEL_PATH`), downloaded
+  `models/pose/pose_landmarker_heavy.task` (more accurate and slower; to use it, change `POSE_MODEL`
+  in `src/paths.py`), downloaded
   from the MediaPipe models bucket (`storage.googleapis.com/mediapipe-models/pose_landmarker/`) and
   redistributed unchanged.
 * **Licence:** [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), as stated in their

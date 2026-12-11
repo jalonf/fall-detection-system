@@ -9,9 +9,11 @@ from dotenv import load_dotenv
 
 from src.dtos.fall_alert import FallAlert
 from src.notifications.template import BRAND_NAME, render_fall_alert_email
+from src.paths import ENV_FILE
 from src.strings import Email
 
-load_dotenv()
+# GMAIL_USER and GMAIL_APP_PASSWORD: from the .env in the project root, or next to Vigia.exe.
+load_dotenv(ENV_FILE)
 
 logger = logging.getLogger(__name__)
 
