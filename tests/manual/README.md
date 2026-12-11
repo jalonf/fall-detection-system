@@ -68,8 +68,8 @@ or **Fail**; when a case fails, add a short note of what happened.
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| MAIL-01 | With `GMAIL_USER` / `GMAIL_APP_PASSWORD` set, monitor a patient and simulate a fall. | Log "Enviando el correo de aviso..." then "Correo de aviso enviado"; the caregiver receives "Vigía: alerta de caída - <patient>" with the time, confidence, notes and `caida.jpg` attached, the face blurred. | |
-| MAIL-02 | Simulate a second fall less than a minute later. | Log "Caída guardada; sin correo (ya se envió uno hace menos de un minuto)"; no second e-mail. | |
-| MAIL-03 | Stop and open the Patients page (without signing out). | The patient shows 2 falls and the time of the latest. | |
-| MAIL-04 | Set a wrong `GMAIL_APP_PASSWORD`, restart and simulate a fall. | Log "No se pudo enviar el correo de aviso"; the fall is still stored; the next fall tries to send again. | |
-| MAIL-05 | As the administrator, simulate a fall with the camera. | The alert is shown, but no e-mail is sent and nothing is stored (test mode). | |
+| MAIL-01 | With `GMAIL_USER` / `GMAIL_APP_PASSWORD` set, monitor a patient and simulate a fall. | Log "Enviando el correo de aviso..." then "Correo de aviso enviado"; the caregiver receives "Vigía: alerta de caída - <patient>" with the time, confidence, notes and `caida.jpg` attached, the face blurred. |**Pass**|
+| MAIL-02 | Simulate a second fall less than a minute later. | Log "Caída guardada; sin correo (ya se envió uno hace menos de un minuto)"; no second e-mail. |**Pass**|
+| MAIL-03 | Stop and open the Patients page (without signing out). | The patient shows 2 falls and the time of the latest. |**Pass**|
+| MAIL-04 | Set a wrong `GMAIL_APP_PASSWORD`, restart and simulate a fall. | Log "No se pudo enviar el correo de aviso"; the fall is still stored; the next fall tries to send again. |**Pass**|
+| MAIL-05 | As the administrator, simulate a fall with the camera. | The alert is shown, but no e-mail is sent and nothing is stored (test mode). |**Pass**|
