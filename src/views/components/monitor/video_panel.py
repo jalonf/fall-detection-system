@@ -1,4 +1,4 @@
-"""Live video panel: the stage (video or placeholder, with the source overlay) and the source controls."""
+"""Video panel: the video (or a message when there is none) and the source controls."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ from src.views.theme import Space, make_label
 
 
 class Stage(QWidget):
-    """Full-bleed dark area where the video (or its placeholder) is shown.
+    """Dark area where the video (or the placeholder message) is shown.
 
-    A stacked layout switches video / placeholder; the overlay is a free child on top. Its
-    size hint never changes, so frames never relayout.
+    A stacked layout changes between the video and the placeholder, and the source bar is on top.
+    Its preferred size never changes, so new frames do not change the layout.
     """
 
     def __init__(self, parent: QWidget | None = None):
@@ -51,7 +51,7 @@ class Stage(QWidget):
         """Shows the video, or the placeholder.
 
         Args:
-            visible: True when there is an image to show.
+            visible: True if there is an image to show.
         """
         target = self.video if visible else self.placeholder
         if self._stack.currentWidget() is not target:
@@ -59,26 +59,26 @@ class Stage(QWidget):
             self.overlay.raise_()
 
     def resizeEvent(self, event) -> None:
-        """Keeps the overlay across the top of the stage."""
+        """Keeps the source bar at the top of the video area."""
         super().resizeEvent(event)
-        self.overlay.setGeometry(0, 0, self.width(), BAR)   # only the top bar repaints with each frame
+        self.overlay.setGeometry(0, 0, self.width(), BAR)   # only the bar is repainted with each frame
         self.overlay.raise_()
 
 
 class VideoPanel(Panel):
-    """Live video panel: the stage, and the source controls in its footer.
+    """Video panel: the video area and the source controls at the bottom.
 
     Signals:
-        start_clicked(int): Start the camera at this index (the position in the combo).
-        stop_clicked: Stop the running source.
+        start_clicked(int): Start the camera with this index (position in the combo box).
+        stop_clicked: Stop the current source.
         file_chosen(str): Path of the video file chosen to analyse.
         retry_clicked: Try the last source again.
 
     Args:
-        can_analyse_files: Shows "Analyse video…" (administrators).
+        can_analyse_files: Shows the button to analyse a video (administrators).
         parent: Parent widget.
     """
-    start_clicked = Signal(int)       # camera index (the position in the source combo)
+    start_clicked = Signal(int)       # camera index (position in the combo box)
     stop_clicked = Signal()
     file_chosen = Signal(str)
     retry_clicked = Signal()
@@ -122,7 +122,7 @@ class VideoPanel(Panel):
 
     # ------------------------------------------------------------------ API
     def set_source(self, source) -> None:
-        """`source` is a SourceInfo (kind, label, arg) or None."""
+        """Changes the source shown. `source` is a SourceInfo (kind, label, arg) or None."""
         self._source = source
         if source is not None:
             self.stage.overlay.set_source(source.kind, source.label)
@@ -130,7 +130,7 @@ class VideoPanel(Panel):
                 self.source_combo.setCurrentIndex(source.arg)
 
     def set_run_error(self, message: str | None) -> None:
-        """Stores the source error shown by the error placeholder.
+        """Saves the error message shown when the source fails.
 
         Args:
             message: The error, or None.
@@ -138,7 +138,7 @@ class VideoPanel(Panel):
         self._error = message
 
     def set_duration(self, text: str) -> None:
-        """Stores the duration shown by the finished placeholder.
+        """Saves the duration shown when the analysis finishes.
 
         Args:
             text: "HH:MM:SS".
@@ -146,7 +146,7 @@ class VideoPanel(Panel):
         self._duration = text
 
     def set_state(self, state: str) -> None:
-        """Follows the monitoring state: subtitle, controls, primary button and placeholder.
+        """Updates the subtitle, the controls, the main button and the placeholder with the state.
 
         Args:
             state: The monitoring state.
@@ -195,17 +195,17 @@ class VideoPanel(Panel):
             self._refresh_stage()
 
     def clear_frame(self) -> None:
-        """Removes the image; the placeholder shows the state."""
+        """Removes the image (the placeholder shows the state)."""
         self.stage.video.clear()
         self._refresh_stage()
 
     def camera_index(self) -> int:
-        """Returns the camera chosen in the combo (its index)."""
+        """Returns the index of the camera chosen in the combo box."""
         return self.source_combo.currentIndex()
 
     @Slot()
     def choose_file(self) -> None:
-        """Opens Windows' file dialog (native, so it is modal) and emits `file_chosen` on accept."""
+        """Opens the Windows file dialog and emits `file_chosen` if a file is chosen."""
         if self._state in RUNNING:
             return
         path, _ = QFileDialog.getOpenFileName(self, Monitor.FILE_DIALOG_TITLE, str(Path.home()),

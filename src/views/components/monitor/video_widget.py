@@ -1,7 +1,7 @@
-"""Video surface: draws the latest QImage fitted with KeepAspectRatio on the stage colour.
+"""Video widget: draws the latest QImage keeping its aspect ratio.
 
-Built for up to 30 fps without layout work: the size hint never changes, the target rectangle is
-only recomputed on resize or when the frame size changes, and new frames only call `update()`.
+It is made to work at 30 fps: the preferred size never changes, the position of the image is only
+calculated again when the size changes, and new frames only call `update()`.
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from src.views.theme import Colors
 
 
 class VideoWidget(QWidget):
-    """Draws the latest frame fitted with KeepAspectRatio on the stage colour.
+    """Draws the latest frame keeping its aspect ratio.
 
     Args:
         background: Colour around the image (and of the empty state).
-        radius: Corner radius; corners are painted with `corner_color`.
+        radius: Radius of the corners (painted with `corner_color`).
         corner_color: Colour outside the rounded corners, or None.
         parent: Parent widget.
     """
@@ -37,7 +37,7 @@ class VideoWidget(QWidget):
 
     # ------------------------------------------------------------------ API
     def set_image(self, image: QImage) -> None:
-        """Shows a new frame; the target rectangle is only recomputed when the size changes.
+        """Shows a new frame (its position is only calculated again if the size changes).
 
         Args:
             image: The frame.
@@ -56,7 +56,7 @@ class VideoWidget(QWidget):
             self.update()
 
     def has_image(self) -> bool:
-        """True while an image is shown."""
+        """True if an image is shown."""
         return self._image is not None
 
     def sizeHint(self) -> QSize:
@@ -69,7 +69,7 @@ class VideoWidget(QWidget):
 
     # ------------------------------------------------------------------ geometry
     def resizeEvent(self, event) -> None:
-        """Recomputes where the image goes."""
+        """Calculates again where the image is drawn."""
         super().resizeEvent(event)
         self._update_target()
 
@@ -94,13 +94,13 @@ class VideoWidget(QWidget):
 
     # ------------------------------------------------------------------ painting
     def paint_empty(self, painter: QPainter) -> None:
-        """Hook: drawn over the background when there is no image."""
+        """Can be overridden to draw something when there is no image."""
 
     def paint_overlay(self, painter: QPainter) -> None:
-        """Hook: drawn over the image or the empty state."""
+        """Can be overridden to draw something over the image."""
 
     def paintEvent(self, event) -> None:
-        """Paints the image fitted in the widget (or the empty state) and the overlay."""
+        """Paints the image (or the empty state) and the overlay."""
         painter = QPainter(self)
         if self._image is None:
             painter.fillRect(self.rect(), self._background)

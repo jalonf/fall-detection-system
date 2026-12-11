@@ -1,13 +1,11 @@
-"""Pose analysis panel (administrators), at the top of the side column.
+"""Pose analysis panel (only for administrators), at the top of the right column.
 
-Top: the skeleton image the video thread draws. Below: a telemetry table with one row per metric —
-its name, the current value and a trend line of the last 30 seconds — so the model's behaviour
-reads at a glance. The hip-height trend is drawn upside down (0 = top of the frame), so a fall
-shows as the line dropping.
+At the top there is the skeleton image drawn by the video thread. Under it, a table with one row
+for each metric: name, current value and a graph of the last 30 seconds. The hip height graph is
+upside down (0 = top of the image), so a fall shows as the line going down.
 
-`AdminView.show_pose` calls `update_frame` and `update_telemetry` for every frame `AdminController` shows. Frames
-are ignored while monitoring is stopped; telemetry is only stored, then sampled and painted at
-4 Hz while live. Everything on the right is painted, so updates never relayout.
+`AdminView.show_pose` calls `update_frame` and `update_telemetry` for each frame. Frames are
+ignored when monitoring is stopped, and the telemetry is saved and painted 4 times per second.
 """
 
 from __future__ import annotations
@@ -36,15 +34,15 @@ from src.views.theme import Colors, Radius, Space, Type, make_label, qcolor
 
 VIEW_HEIGHT = 140
 ROW_HEIGHT = 38
-HISTORY = 120                 # samples kept: 30 s at 4 Hz
+HISTORY = 120                 # values kept: 30 s, 4 per second
 _LABEL_WIDTH = 92
 _VALUE_WIDTH = 80
 
 
 class SkeletonView(VideoWidget):
-    """Skeleton image on the exact stage colour, so the video thread's background blends in.
+    """Skeleton image, on the same background colour used by the video thread.
 
-    Like the video stage, the background is plain; while empty it only says "No signal".
+    When there is no image it shows a "no signal" message.
     """
 
     def __init__(self, parent: QWidget | None = None):
@@ -54,7 +52,7 @@ class SkeletonView(VideoWidget):
         self.setAccessibleName(Pose.SKELETON)
 
     def paint_empty(self, painter: QPainter) -> None:
-        """Paints "No signal" while there is no image."""
+        """Paints the "no signal" message when there is no image."""
         painter.setFont(Type.font("body"))
         painter.setPen(QColor(Colors.S300))
         painter.drawText(self.rect(), int(Qt.AlignmentFlag.AlignCenter), Pose.NO_SIGNAL)
@@ -69,26 +67,26 @@ class SkeletonView(VideoWidget):
 
 @dataclass
 class Metric:
-    """One telemetry series: how to show its value and how to scale its trend."""
+    """One telemetry metric: how to show its value and the scale of its graph."""
 
     key: str
     label: str
     unit: str
     format: Callable[[float], str]
     low: float = 0.0
-    high: float | None = 1.0          # None: scale to the largest recent sample
-    inverted: bool = False            # True: low values at the top of the trend
-    warn_below: float | None = None   # the trend turns amber below this value
+    high: float | None = 1.0          # None: use the largest recent value
+    inverted: bool = False            # True: low values at the top of the graph
+    warn_below: float | None = None   # the graph turns amber below this value
     tooltip: str = ""
     samples: deque = field(default_factory=lambda: deque(maxlen=HISTORY))
 
     @property
     def current(self) -> float | None:
-        """The newest sample, or None."""
+        """The newest value, or None."""
         return self.samples[-1] if self.samples else None
 
     def scale(self) -> tuple[float, float]:
-        """Returns the trend's (low, high) range; with no `high`, it follows the largest recent sample."""
+        """Returns the (low, high) range of the graph. Without `high`, it uses the largest recent value."""
         if self.high is not None:
             return self.low, self.high
         values = [value for value in self.samples if value is not None]
@@ -96,10 +94,9 @@ class Metric:
 
 
 class TelemetryTable(QWidget):
-    """Bordered table: one row per metric with name, value (and unit) and its trend line.
+    """Table with one row for each metric: name, value (and unit) and its graph.
 
-    Before the first sample (monitoring stopped) it shows one short message instead of empty
-    rows of dashes and blank trends.
+    Before the first value (monitoring stopped) it shows a short message instead of empty rows.
     """
 
     def __init__(self, metrics: list[Metric], parent: QWidget | None = None):
@@ -115,10 +112,10 @@ class TelemetryTable(QWidget):
         return QSize(340, ROW_HEIGHT * len(self.metrics) + 2)
 
     def push(self, values: dict[str, float | None]) -> None:
-        """Adds one sample of every metric and repaints.
+        """Adds one value of each metric and repaints.
 
         Args:
-            values: Metric key -> value (None leaves a gap in the trend).
+            values: Metric key -> value (None leaves a gap in the graph).
         """
         for metric in self.metrics:
             metric.samples.append(values.get(metric.key))
@@ -126,7 +123,7 @@ class TelemetryTable(QWidget):
         self.update()
 
     def clear(self) -> None:
-        """Removes every sample."""
+        """Removes all the values."""
         for metric in self.metrics:
             metric.samples.clear()
         self._describe()
@@ -162,7 +159,7 @@ class TelemetryTable(QWidget):
 
     # ------------------------------------------------------------------ painting
     def paintEvent(self, event) -> None:
-        """Paints the table: name, value and trend of each metric."""
+        """Paints the table: name, value and graph of each metric."""
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor(Colors.N0))
         painter.setPen(QColor(Colors.N150))
@@ -237,7 +234,7 @@ class TelemetryTable(QWidget):
         warn = metric.warn_below is not None and current is not None and current < metric.warn_below
         color = Colors.A600 if warn else Colors.P600
 
-        # Runs of consecutive samples (a missing value breaks the line).
+        # Groups of consecutive values (a missing value cuts the line)
         runs: list[list[QPointF]] = [[]]
         for index, value in enumerate(samples):
             if value is None:
@@ -299,10 +296,10 @@ class SkeletonPanel(Panel):
     # ------------------------------------------------------------------ contract (AdminController)
     @Slot(QImage)
     def update_frame(self, qimage: QImage) -> None:
-        """Shows the skeleton image of the newest frame (ignored while stopped).
+        """Shows the skeleton image of the newest frame (ignored when stopped).
 
         Args:
-            qimage: The skeleton cropped around the person.
+            qimage: Skeleton image cropped around the person.
         """
         if self._state in STOPPED:
             return
@@ -310,10 +307,10 @@ class SkeletonPanel(Panel):
 
     @Slot(object)
     def update_telemetry(self, data: Telemetry) -> None:
-        """Stores the newest telemetry; the trends sample it at 4 Hz.
+        """Saves the newest telemetry (the graphs read it 4 times per second).
 
         Args:
-            data: The measurements of the newest frame.
+            data: Measurements of the newest frame.
         """
         if self._state in STOPPED:
             return
@@ -321,7 +318,7 @@ class SkeletonPanel(Panel):
 
     # ------------------------------------------------------------------ state
     def set_state(self, state: str) -> None:
-        """Follows the monitoring state: sample while live, clear when a run starts or ends.
+        """Updates the panel with the state: reads values while live and clears when it starts or ends.
 
         Args:
             state: The monitoring state.
@@ -338,11 +335,11 @@ class SkeletonPanel(Panel):
 
     @Slot()
     def _sample(self) -> None:
-        """Takes the latest telemetry into the trends (4 Hz, only while live)."""
+        """Adds the latest telemetry to the graphs (4 times per second, only while live)."""
         data = self._telemetry
         values: dict[str, float | None] = {}
         for metric in self.metrics:
-            # Each metric's key is the name of a Telemetry field.
+            # The key of each metric is the name of a Telemetry field
             raw = getattr(data, metric.key) if data is not None else None
             values[metric.key] = float(raw) if raw is not None else None
         confidence = values.get("confidence")
