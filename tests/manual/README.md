@@ -58,11 +58,11 @@ or **Fail**; when a case fails, add a short note of what happened.
 
 | ID | Steps | Expected result | Actual result |
 |---|---|---|---|
-| VID-01 | As the administrator, "Analizar vídeo…" (Ctrl+O) and choose the video with a fall. | Log "Procesando el vídeo: <name>"; the fall is shown and logged; at the end "Análisis finalizado". Nothing is stored and no e-mail is sent. | |
-| VID-02 | Analyse the video without a fall. | No alert; "Análisis finalizado". | |
-| VID-03 | Choose a file that is not a valid video (rename a `.txt` to `.mp4`). | Log "No se pudo abrir el vídeo <name>"; the application keeps working. | |
-| VID-04 | Change the test profile to "Riesgo bajo" and start the camera. | The camera line shows 640 × 480 · 15 fps and the change applies from that start. | |
-| VID-05 | During VID-01, look at the pose analysis panel. | Skeleton, pose and model times, confidence and hip height are updated while the video plays. | |
+| VID-01 | As the administrator, "Analizar vídeo…" (Ctrl+O) and choose the video with a fall. | Log "Procesando el vídeo: <name>"; the fall is shown and logged; at the end "Análisis finalizado". Nothing is stored and no e-mail is sent. |**Pass**|
+| VID-02 | Analyse the video without a fall. | No alert; "Análisis finalizado". |**Pass**|
+| VID-03 | Choose a file that is not a valid video (rename a `.txt` to `.mp4`). | Log "No se pudo abrir el vídeo <name>"; the application keeps working. |**Pass**|
+| VID-04 | Change the test profile to "Riesgo bajo" and start the camera. | The camera line shows 640 × 480 · 15 fps and the change applies from that start. |**Pass**|
+| VID-05 | During VID-01, look at the pose analysis panel. | Skeleton, pose and model times, confidence and hip height are updated while the video plays. |**Pass**|
 
 ## Fall alert e-mail
 
