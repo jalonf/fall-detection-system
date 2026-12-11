@@ -1,11 +1,11 @@
 """Application package.
 
-Runs before any submodule is imported, so the TensorFlow log level is set before
-mediapipe/TensorFlow are loaded (their C++ logger reads it only once, at import time).
+This file runs before any other module, so the TensorFlow log level is set before MediaPipe
+and TensorFlow are loaded (they only read it when they are imported).
 """
 
 import os
 
-# 2 = hide INFO and WARNING messages from TensorFlow's C++ runtime (e.g. the oneDNN notice).
-# setdefault keeps any value the user already exported in the environment.
+# 2 = hide the INFO and WARNING messages of TensorFlow (like the oneDNN one).
+# setdefault keeps the value if the user already set it.
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")

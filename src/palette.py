@@ -1,14 +1,12 @@
-"""Colour tokens of the application: the palette every coloured surface takes its colour from.
+"""Colours of the application.
 
-Plain `#RRGGBB` strings without Qt, so the layers below the interface can use them too: the alert
-e-mail (`src/notifications/template.py`) and the video thread, which draws the skeleton on the stage
-colour. The interface reads them through `src/views/theme.py`, which builds its Qt colours, palette and
-stylesheet from this class.
+They are plain `#RRGGBB` strings without Qt, so the alert e-mail and the video thread can use
+them too. The interface uses them through `src/views/theme.py`.
 """
 
 
 class Colors:
-    """Colour tokens. Colour is only used to communicate state or action."""
+    """Colour palette. Colour is only used to show a state or an action."""
 
     # Neutrals (blue grey)
     N0 = "#FFFFFF"
@@ -17,7 +15,7 @@ class Colors:
     N150 = "#E3E7ED"
     N200 = "#D3D9E2"
     N300 = "#B4BECB"
-    N400 = "#8792A4"     # icons and borders only, never text (3.1:1)
+    N400 = "#8792A4"     # only for icons and borders, not text (low contrast)
     N500 = "#5F6B7E"
     N600 = "#4A5567"
     N700 = "#344052"
@@ -30,7 +28,7 @@ class Colors:
     P600 = "#1E4E9E"
     P700 = "#183F82"
     P800 = "#133268"
-    BRAND = "#0E2347"    # only the brand panel of the sign-in screens
+    BRAND = "#0E2347"    # only for the left panel of the sign-in screens
 
     # Success
     G50 = "#E8F5EE"
@@ -49,7 +47,7 @@ class Colors:
     # Danger
     R50 = "#FDEDED"
     R200 = "#F2B3B5"
-    R300 = "#E77F83"     # dim phase of the fall-alert pulse
+    R300 = "#E77F83"     # used in the blinking of the fall alert
     R600 = "#C0262D"
     R700 = "#A11E24"
 
@@ -60,7 +58,7 @@ class Colors:
     S300 = "#9AA6B6"
     S100 = "#E6EAF0"
 
-    # --- Semantic names, also used outside views/ (the alert e-mail, the video thread): do not rename ---
+    # --- Names by use. Also used outside views/ (e-mail, video thread), so do not rename them ---
     BACKGROUND = N50
     SURFACE = N0
     SURFACE_ALT = N100
