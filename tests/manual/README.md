@@ -12,18 +12,9 @@ automated in a simple way:
 * **External services.** Whether the alert e-mail actually reaches the inbox, with its capture,
   depends on a real Gmail account.
 
-For this reason the screens, the controllers, the video, fall-detection and alert threads and the
-pose extractor (`src/views/`, `src/navigation/`, `src/controllers/`, `src/threads/`,
-`src/ai/extractor.py`) are checked here and not by the automated tests of the other folders.
 
-Run the cases on the build to be delivered and fill in the **Actual result** column (✅ pass /
-❌ fail, with a note when it fails).
-
-**Set-up.** Start from an empty database (with the application closed, delete `app.db`, `app.db-wal`
-and `app.db-shm`), run `python -m src.main`, and create one administrator with
-`python -m src.create_admin`. Have two test videos at hand: one with a fall and one without (for
-example from `data/fall_detection/raw/VideoDataset`). The e-mail cases need `GMAIL_USER` and
-`GMAIL_APP_PASSWORD` in `.env`.
+Run the cases on the build to be delivered and fill in the **Actual result** column with **Pass**
+or **Fail**; when a case fails, add a short note of what happened.
 
 ## Sign-in and sign-up
 
