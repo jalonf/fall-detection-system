@@ -179,7 +179,7 @@ fall-detection-system/
 ├── src/
 │   ├── main.py             # Entry point: logging, theme, database and the main window
 │   ├── create_admin.py     # Command that creates administrator (tester) accounts
-│   ├── paths.py            # Locations of the models, datasets and database (built from the project root)
+│   ├── paths.py            # Locations of the models, datasets and database (project root or executable)
 │   ├── strings.py          # Every text the application shows (Spanish), its name included
 │   ├── palette.py          # Colour tokens, without Qt (interface, video thread and alert e-mail)
 │   ├── ai/                 # MediaPipe pose extractor, GRU fall model and risk-level assessor
@@ -207,11 +207,12 @@ fall-detection-system/
 │   └── manual/             # Manual tests: camera, screens and real e-mail (README.md)
 ├── .github/workflows/ci.yml  # CI: linter and tests on every push and pull request to main
 ├── pyproject.toml          # Configuration of Ruff, pytest and coverage
-└── requirements.txt        # Dependencies of the application, the training scripts and the tests
+├── Vigia.spec              # PyInstaller build of the Windows executable (see Building the executable)
+└── requirements.txt        # Dependencies of the application, the training scripts, the tests and the build
 ```
 
 Created at runtime and ignored by Git: `app.db` (database, with SQLite's `app.db-wal` and `app.db-shm`
-files next to it) and `app.log` (log).
+files next to it) and `app.log` (log), and PyInstaller's `build/` and `dist/`.
 
 ---
 
@@ -289,6 +290,35 @@ python -m src.create_admin
 
 It asks for the name, the e-mail and the password (typed twice, hidden, with the same rules as the
 sign-up form) and creates the account without a patient. Then sign in with it in the application.
+
+### Building the executable
+
+The application can be packaged with [PyInstaller](https://pyinstaller.org) (included in
+`requirements.txt`) as a Windows program that runs without Python. `Vigia.spec` holds the build: it
+bundles the fall and risk models, the full pose model, the stylesheet and its glyphs. From the project
+root, with the virtual environment active:
+
+```bash
+pyinstaller --noconfirm Vigia.spec
+```
+
+It takes a few minutes and writes `dist/Vigia/`: `Vigia.exe` and the `_internal/` folder with Python,
+the libraries and the models (about 2 GB). Distribute the whole folder, for example as a `.zip`.
+Every build replaces it, so keep a copy of any file added to it.
+
+Next to `Vigia.exe` go the files of each installation, the same ones the project root holds when the
+application runs from source:
+
+* `.env`, with the Gmail account (see step 4 of the installation). Copy it there.
+* `app.db` and `app.log`, created on the first run. To start with the accounts of a source
+  installation (an administrator created with `python -m src.create_admin`, for example), copy its
+  `app.db` there before the first run.
+
+The executable has no console: errors go to `app.log`. To see them in a terminal while testing a
+build, set `console=True` in `Vigia.spec`. If Windows reports that `MSVCP140.dll` or
+`VCRUNTIME140_1.dll` is missing, install the
+[Microsoft Visual C++ Redistributable](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
+(x64), which TensorFlow needs.
 
 ---
 
