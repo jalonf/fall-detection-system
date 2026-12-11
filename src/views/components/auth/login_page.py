@@ -1,8 +1,7 @@
-"""Sign-in page: a column centred in the form area, 480 px wide, up to 560 px on wide screens.
+"""Sign-in page: a centred column, 480 px wide (up to 560 px on wide screens).
 
-The sign-up page is built the same way (heading, full-width fields, the primary button, then a
-labelled divider over a full-width secondary button that switches to the other page). Errors from the
-controller show inline in a danger callout above the fields; there are no error toasts.
+The sign-up page has the same layout: heading, fields, main button, a divider and a second
+button to change page. Errors from the controller are shown in a red box above the fields.
 """
 
 from __future__ import annotations
@@ -28,12 +27,12 @@ from src.views.components.common.painting import Divider
 from src.views.theme import Colors, Space, make_label
 
 EMAIL_CHARACTERS = r"[^\s@]*@?[^\s@]*"
-COLUMN = 480        # width of the form column on ordinary windows...
-COLUMN_MAX = 560    # ...growing with the page up to this on wide ones (wider fields only look stretched)
+COLUMN = 480        # width of the form column
+COLUMN_MAX = 560    # maximum width on wide screens
 
 
 def labelled_divider(text: str) -> QHBoxLayout:
-    """A rule with a short caption in its middle, between the primary and the secondary button."""
+    """Line with a short text in the middle, between the two buttons."""
     divider = QHBoxLayout()
     divider.setSpacing(Space.S3)
     divider.addWidget(Divider(Colors.N200), 1, Qt.AlignmentFlag.AlignVCenter)
@@ -43,10 +42,10 @@ def labelled_divider(text: str) -> QHBoxLayout:
 
 
 class LoginPage(QWidget):
-    """Sign-in form: e-mail, password, Sign in and Create an account.
+    """Sign-in form: e-mail, password and the buttons to sign in or create an account.
 
     Signals:
-        submitted(str, str): Valid e-mail and password to sign in with.
+        submitted(str, str): E-mail and password (already validated).
         create_account_clicked: The user wants to sign up.
     """
     submitted = Signal(str, str)
@@ -63,7 +62,7 @@ class LoginPage(QWidget):
         row.addStretch(1)
         column_widget = QWidget()
         column_widget.setFixedWidth(COLUMN)
-        self._column_widget = column_widget        # resized with the page, see `resizeEvent`
+        self._column_widget = column_widget        # its width changes in `resizeEvent`
         row.addWidget(column_widget)
         row.addStretch(1)
         outer.addLayout(row)
@@ -77,7 +76,7 @@ class LoginPage(QWidget):
         column.addSpacing(Space.S8)
 
         self.error = Callout("", "danger")
-        self._error_box = QWidget()             # the callout and its 20 px gap, shown together
+        self._error_box = QWidget()             # error box and the space under it
         error_layout = QVBoxLayout(self._error_box)
         error_layout.setContentsMargins(0, 0, 0, Space.S5)
         error_layout.addWidget(self.error)
@@ -119,7 +118,7 @@ class LoginPage(QWidget):
 
     # ------------------------------------------------------------------ API
     def focus_first(self) -> None:
-        """Focuses the password when the e-mail is filled in, otherwise the e-mail."""
+        """Focuses the password if the e-mail is filled in, otherwise the e-mail."""
         target = self.password if self.email.text() and not self.password.text() else self.email
         target.setFocus(Qt.FocusReason.OtherFocusReason)
 
@@ -136,11 +135,11 @@ class LoginPage(QWidget):
         self.submit.set_loading(busy, Login.SUBMITTING)
 
     def is_busy(self) -> bool:
-        """True while a sign-in request is being handled."""
+        """True while the sign-in is being processed."""
         return self._busy
 
     def show_server_error(self, message: str) -> None:
-        """The controller rejected the sign-in: unlock, explain why and select the password."""
+        """Shows the error of the controller, unlocks the form and selects the password."""
         self.set_busy(False)
         self.error.set_message(message)
         self._set_error_visible(True)
@@ -149,7 +148,7 @@ class LoginPage(QWidget):
         self.password.selectAll()
 
     def reset(self) -> None:
-        """Unlocks the form and clears the password and the errors; the e-mail is kept."""
+        """Unlocks the form and clears the password and the errors (the e-mail is kept)."""
         self.set_busy(False)
         self.password.clear()
         self.password.set_revealed(False)
@@ -162,14 +161,14 @@ class LoginPage(QWidget):
 
     # ------------------------------------------------------------------ behaviour
     def resizeEvent(self, event) -> None:
-        """Lets the form grow a little on wide screens: a wider column and a larger title."""
+        """On wide screens the column is wider and the title bigger."""
         super().resizeEvent(event)
         width = self.width()
         self._column_widget.setFixedWidth(max(COLUMN, min(COLUMN_MAX, round(width * 0.52))))
         self.heading.fit_to(width)
 
     def keyPressEvent(self, event) -> None:
-        """Enter moves from the e-mail to the password, then submits; Esc does nothing."""
+        """Enter goes from the e-mail to the password and then signs in. Esc does nothing."""
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             event.accept()
             if self._busy:

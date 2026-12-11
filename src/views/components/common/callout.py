@@ -1,4 +1,4 @@
-"""Callout: an inline message box (info or danger) with an icon, used in place of toasts."""
+"""Callout: a message box (info or error) with an icon, shown inside the page instead of a toast."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ KINDS = {
 
 
 class Callout(QWidget):
-    """Inline message box with an icon, used instead of a toast.
+    """Message box with an icon, shown inside the page instead of a toast.
 
     Args:
         text: Message.
@@ -45,7 +45,7 @@ class Callout(QWidget):
 
         Args:
             text: The new message.
-            kind: "info" or "danger"; None keeps the current one.
+            kind: "info" or "danger". If None, it does not change.
         """
         if kind and kind != self._kind:
             self._kind = kind

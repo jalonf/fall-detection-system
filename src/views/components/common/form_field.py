@@ -11,7 +11,7 @@ from src.views.theme import Colors, make_label, set_props
 
 
 class FieldMessage(QWidget):
-    """Help text (N600) or an error (alert-circle 12 + R700) under a control, 6 px below it."""
+    """Help text or error message (red, with an icon) shown under a control."""
 
     def __init__(self, help_text: str = "", parent: QWidget | None = None):
         super().__init__(parent)
@@ -31,10 +31,10 @@ class FieldMessage(QWidget):
         self.set_error(None)
 
     def set_error(self, message: str | None) -> None:
-        """Shows an error, or the help text when there is none.
+        """Shows an error, or the help text if there is no error.
 
         Args:
-            message: The error, or None / an empty string for no error.
+            message: The error, or None or "" for no error.
         """
         error = bool(message)
         self._icon.setVisible(error)
@@ -44,17 +44,17 @@ class FieldMessage(QWidget):
         self.setVisible(bool(text))
 
     def text(self) -> str:
-        """Returns the text shown, or an empty string when the message is hidden."""
+        """Returns the text shown, or "" if the message is hidden."""
         parent = self.parentWidget()
         shown = self.isVisibleTo(parent) if parent is not None else not self.isHidden()
         return self._text.text() if shown else ""
 
 
 class FormField(QWidget):
-    """Label (body-strong N700), the control 6 px below and the message 6 px below that.
+    """Form field: a label, the control and a message under it.
 
-    `set_error(msg)` marks the control invalid (R600 border and focus ring) and shows `msg`;
-    an empty string marks it invalid without a message; None clears the error.
+    `set_error(msg)` marks the control as invalid (red border) and shows `msg`. An empty string
+    marks it as invalid without a message, and None clears the error.
     """
 
     def __init__(self, label: str, control: QWidget, *, help_text: str = "", optional: bool = False,
@@ -89,13 +89,13 @@ class FormField(QWidget):
             control.setAccessibleDescription(help_text)
 
     def set_error(self, message: str | None) -> None:
-        """Marks the control invalid and shows a message, or clears the error.
+        """Marks the control as invalid and shows a message, or clears the error.
 
         Args:
-            message: The error; an empty string marks it invalid without a message; None clears it.
+            message: The error. "" marks it as invalid without a message and None clears it.
         """
         self._invalid = message is not None
-        set_invalid = getattr(self.control, "set_invalid", None)     # the inputs that paint their own border
+        set_invalid = getattr(self.control, "set_invalid", None)     # only inputs that paint their own border
         if callable(set_invalid):
             set_invalid(self._invalid)
         else:
@@ -104,5 +104,5 @@ class FormField(QWidget):
         self.control.setAccessibleDescription(message or self._help)
 
     def has_error(self) -> bool:
-        """True while the field is marked invalid."""
+        """True if the field is marked as invalid."""
         return self._invalid

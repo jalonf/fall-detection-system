@@ -1,4 +1,4 @@
-"""FramePacket: what the interface shows for one processed frame."""
+"""FramePacket: what the interface shows for each processed frame."""
 
 from dataclasses import dataclass
 
@@ -9,12 +9,12 @@ from src.dtos.telemetry import Telemetry
 
 @dataclass(frozen=True)
 class FramePacket:
-    """Everything the interface shows for one processed frame.
+    """Everything the interface needs to show a processed frame.
 
     Attributes:
-        frame: Camera image with the person box and the skeleton drawn on it.
-        skeleton: The skeleton alone, cropped around the person.
-        telemetry: Measurements of the frame (administrators' pose panel).
+        frame: Camera image with the box and the skeleton drawn on it.
+        skeleton: Only the skeleton, cropped around the person.
+        telemetry: Measurements of the frame (for the administrator's panel).
     """
 
     frame: QImage

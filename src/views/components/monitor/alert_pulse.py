@@ -1,4 +1,4 @@
-"""The single clock of the fall-alert pulse, so the stage border and the status triangle stay in step."""
+"""Timer of the fall alert blinking, shared so the video border and the status triangle blink together."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from src.views.theme import Motion
 
 
 class AlertPulse(QObject):
-    """Emits a phase from 0 (R600) to 1 (R300) and back every 1200 ms, sine-eased, while active."""
+    """While active, emits a phase that goes from 0 (R600) to 1 (R300) and back every 1200 ms."""
 
     phase_changed = Signal(float)
 
@@ -24,12 +24,12 @@ class AlertPulse(QObject):
         self._animation.valueChanged.connect(self._on_value)
 
     def start(self) -> None:
-        """Starts the pulse (no-op if it is already running)."""
+        """Starts the blinking (nothing happens if it is already running)."""
         if self._animation.state() != QVariantAnimation.State.Running:
             self._animation.start()
 
     def stop(self) -> None:
-        """Stops the pulse and resets the phase to 0."""
+        """Stops the blinking and sets the phase back to 0."""
         self._animation.stop()
         self.phase_changed.emit(0.0)
 

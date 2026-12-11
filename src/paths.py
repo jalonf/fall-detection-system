@@ -1,25 +1,22 @@
-"""Where everything lives in the project.
+"""Paths of the files used by the project.
 
-Every path is built from the project root, so the application and the training scripts work
-no matter which directory they are launched from. Import the path from here instead of writing it
-as text in the code.
+All paths are built from the project root, so the application and the training scripts work
+from any folder. Import the paths from here instead of writing them in the code.
 
-In the executable built with PyInstaller (`Vigia.exe`) there are two places: the files shipped with
-the application (models, stylesheet) are read from its bundle folder (`_internal`), and the files it
-writes (database, log) and the `.env` live next to `Vigia.exe`, so they are kept between runs.
+In the executable (`Vigia.exe`) the models and the stylesheet are read from the `_internal`
+folder, and the database, the log and the `.env` are next to `Vigia.exe`.
 """
 
 import sys
 from pathlib import Path
 
-# True when running as Vigia.exe (PyInstaller), False with `python -m src.main`.
+# True when running as Vigia.exe (PyInstaller), False with `python -m src.main`
 FROZEN = getattr(sys, "frozen", False)
 
-# Files shipped with the application: the project root or, in the executable, its bundle folder
-# (`_internal`), where PyInstaller places every module.
+# Files included with the application: the project root, or `_internal` in the executable
 ROOT = Path(__file__).resolve().parent.parent
 
-# Files the application writes, and the .env: the project root, or the folder of Vigia.exe.
+# Files the application writes, and the .env: the project root, or the folder of Vigia.exe
 APP_DIR = Path(sys.executable).parent if FROZEN else ROOT
 
 # Models
@@ -41,4 +38,4 @@ ESDE_ZIP = RISK_RAW_DIR / "ESdEadulto_2025.zip"
 DOCS_DIR = ROOT / "docs"
 DATABASE_FILE = APP_DIR / "app.db"
 LOG_FILE = APP_DIR / "app.log"
-ENV_FILE = APP_DIR / ".env"   # only the Gmail account that sends the alerts
+ENV_FILE = APP_DIR / ".env"   # Gmail account used to send the alerts

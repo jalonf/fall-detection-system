@@ -1,7 +1,7 @@
-"""Vigía icon set: 24-unit grid, 1.5 stroke, round caps and joins, no fill.
+"""Icons of Vigía: drawn on a 24-unit grid with 1.5 lines and no fill.
 
-Icons take the colour of the text around them, so every request names its colour. Rendered
-pixmaps are cached per (name, colour, size, device pixel ratio).
+Each icon is drawn with the colour it is asked for, and the images are kept in a cache by
+(name, colour, size, pixel ratio).
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ _SVG = (
 
 
 def app_dpr() -> float:
-    """Device pixel ratio of the primary screen (1.0 before the application exists)."""
+    """Returns the pixel ratio of the main screen (1.0 before the application is created)."""
     app = QGuiApplication.instance()
     return app.devicePixelRatio() if isinstance(app, QGuiApplication) else 1.0
 
@@ -84,7 +84,7 @@ def _render(name: str, color: str, size: int, dpr: float) -> QPixmap:
 
 
 def icon_pixmap(name: str, color: str, size: int = 16, dpr: float | None = None) -> QPixmap:
-    """Pixmap of an icon, rendered for `dpr` (the primary screen's when omitted)."""
+    """Returns the pixmap of an icon for `dpr` (the main screen's if not given)."""
     return _render(name, color, size, round(dpr if dpr is not None else app_dpr(), 2))
 
 
@@ -97,13 +97,13 @@ def _icon(name: str, color: str, size: int, disabled: str, dpr: float) -> QIcon:
 
 
 def icon(name: str, color: str, size: int = 16, *, disabled: str = Colors.N400) -> QIcon:
-    """QIcon with a normal and a disabled (N400) pixmap."""
+    """Returns a QIcon with a normal and a disabled (N400) image."""
     return _icon(name, color, size, disabled, round(app_dpr(), 2))
 
 
 # ---------------------------------------------------------------------- the application's logo
-# A pose skeleton (head, torso, arms and legs, as MediaPipe draws it) leaning towards the ground, on a
-# P600 square. Drawn on a 48-unit grid; the strokes are thick enough to stay legible at 16 px.
+# A skeleton (like the one MediaPipe draws) falling to the ground, on a P600 square. It is drawn
+# on a 48-unit grid with thick lines, so it can still be seen at 16 px.
 _LOGO = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
     '<rect width="48" height="48" rx="11" fill="{square}"/>'
@@ -133,12 +133,12 @@ def _render_logo(size: int, dpr: float) -> QPixmap:
 
 
 def logo_pixmap(size: int, dpr: float | None = None) -> QPixmap:
-    """The application's logo at `size` logical pixels, rendered for `dpr` (the primary screen's when omitted)."""
+    """Returns the logo at `size` pixels for `dpr` (the main screen's if not given)."""
     return _render_logo(size, round(dpr if dpr is not None else app_dpr(), 2))
 
 
 def app_icon() -> QIcon:
-    """The logo as the window's and the taskbar's icon, in every size Windows asks for."""
+    """Returns the logo as the icon of the window and the taskbar, in all the sizes Windows uses."""
     result = QIcon()
     for size in _APP_ICON_SIZES:
         result.addPixmap(_render_logo(size, 1.0))
@@ -175,5 +175,5 @@ def _spinner_frames(color: str, size: int, dpr: float) -> tuple[QIcon, ...]:
 
 
 def spinner_frames(color: str, size: int = 16) -> tuple[QIcon, ...]:
-    """Twelve pre-rendered frames of a 270-degree arc, for spinners inside buttons."""
+    """Returns 12 images of a rotating arc, for the loading spinner of the buttons."""
     return _spinner_frames(color, size, round(app_dpr(), 2))

@@ -1,4 +1,4 @@
-"""What the stage shows when there is no image: stopped, starting, source error or analysis finished."""
+"""What the video panel shows when there is no image: stopped, starting, error or finished."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from src.views.theme import Colors
 
 
 class StagePlaceholder(EmptyState):
-    """What the video stage shows without an image: stopped, starting, error or finished.
+    """Content of the video panel without an image: stopped, starting, error or finished.
 
     Signals:
-        retry_clicked: "Try again" was pressed after a source error.
+        retry_clicked: "Reintentar" was pressed after an error.
     """
     retry_clicked = Signal()
 
@@ -28,9 +28,9 @@ class StagePlaceholder(EmptyState):
 
         Args:
             state: The monitoring state.
-            error: The source's error message (error state).
+            error: Error message of the source (error state).
             label: Name of the source (finished state).
-            duration: How long the analysis took (finished state).
+            duration: Duration of the analysis (finished state).
         """
         if state == "starting":
             title, text = Monitor.PLACEHOLDER["starting"]

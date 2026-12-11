@@ -15,7 +15,7 @@ from src.repositories.user_repository import normalize_email
     ],
 )
 def test_email_is_trimmed_and_lower_cased(typed, stored):
-    """Surrounding spaces are removed and the address is compared in lower case."""
+    """Extra spaces are removed and the address is changed to lower case."""
     assert normalize_email(typed) == stored
 
 

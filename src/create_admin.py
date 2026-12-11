@@ -3,12 +3,11 @@
     python -m src.create_admin
     python -m src.create_admin --name "Ana García" --email ana@example.com
 
-Administrators cannot sign up from the application: that form only offers the monitoring roles, so
-nobody can give themselves the administration screen. They have no patient; in the application they
-test the camera profiles and analyse video files without storing falls or sending e-mails.
+Administrators cannot be created from the sign-up form. They have no patients and use the
+application to test the camera profiles and analyse videos, without saving falls or sending e-mails.
 
-The password is always typed at the prompt (never passed as an argument, so it does not end up in the
-shell history) and follows the same rules as the sign-up form.
+The password is always typed when asked (not passed as an argument, so it is not saved in the
+shell history) and has the same rules as in the sign-up form.
 """
 
 import argparse
@@ -28,7 +27,7 @@ from src.strings import Register, role_label
 
 
 def _ask(prompt: str, value: str | None, valid, error: str) -> str:
-    """Returns `value` when it is valid, otherwise asks until a valid answer is typed."""
+    """Returns `value` if it is valid, otherwise asks until a valid one is typed."""
     while True:
         value = (value if value is not None else input(prompt)).strip()
         if valid(value):
@@ -55,13 +54,13 @@ def _ask_password() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Creates an administrator account from the prompts (or the arguments).
+    """Creates an administrator account with the typed data (or the arguments).
 
     Args:
-        argv: Command-line arguments; None reads `sys.argv`.
+        argv: Command-line arguments. If None, `sys.argv` is used.
 
     Returns:
-        The exit code: 0 when the account was created, 1 otherwise.
+        0 if the account was created, 1 otherwise.
     """
     parser = argparse.ArgumentParser(prog="python -m src.create_admin", description="Crea una cuenta de administrador.")
     parser.add_argument("--name", help="nombre completo (se pregunta si se omite)")

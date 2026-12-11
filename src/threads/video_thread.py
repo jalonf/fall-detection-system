@@ -1,4 +1,4 @@
-"""Video thread: reads a camera or a video file, frame by frame, and processes each frame."""
+"""Video thread: reads a camera or a video file and processes each frame."""
 
 import logging
 import os
@@ -34,22 +34,22 @@ from src.threads.frame_utils import (
 logger = logging.getLogger(__name__)
 
 THREAD_NAME = "video-thread"
-DEFAULT_FILE_FPS = 30.0   # when a video file does not say its frame rate
+DEFAULT_FILE_FPS = 30.0   # used if the video file does not have its frame rate
 _STAGE_RGB = bytes.fromhex(Colors.STAGE.lstrip("#"))
-SKELETON_BACKGROUND = tuple(reversed(_STAGE_RGB))   # BGR of the panel's stage, so the image blends in
+SKELETON_BACKGROUND = tuple(reversed(_STAGE_RGB))   # same colour as the panel background (in BGR)
 MODEL_FAILED_MESSAGE = Messages.MODEL_FAILED
 
 
 def strategy_for_file(path: str) -> MonitoringStrategy:
-    """Strategy of a video file: its own frame rate picks the 15- or the 30-frame model.
+    """Chooses the strategy for a video file from its frame rate (15 or 30 frame model).
 
-    Only the file's header is read, so it is quick enough for the GUI thread.
+    Only the header of the file is read, so it is fast.
 
     Args:
         path: The video file.
 
     Returns:
-        LowRiskStrategy for 20 FPS or less, HighRiskStrategy otherwise (or when it is unknown).
+        LowRiskStrategy for 20 FPS or less, otherwise (or if unknown) HighRiskStrategy.
     """
     cap = cv2.VideoCapture(path)
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -58,45 +58,41 @@ def strategy_for_file(path: str) -> MonitoringStrategy:
 
 
 class VideoThread(QThread):
-    """Video thread: reads each frame, extracts the pose, blurs the face and draws.
+    """Reads each frame, gets the pose, blurs the face and draws on the image.
 
-    It is the first of the threads of a monitoring session (three, or two in test mode), all
-    created, connected and stopped by the controller, none of which ever waits for another while
-    working:
+    It is the first thread of a monitoring session. There are three threads (two in test mode)
+    and the controller creates and stops all of them:
 
-    1. **VideoThread** (this one): reads each frame, extracts the pose, blurs the face, draws,
-       hands the frame to the interface and the pose to the fall detection thread;
+    1. **VideoThread** (this one): reads the frames, gets the pose, blurs the face, draws, sends
+       the frame to the interface and the pose to the fall detection thread.
     2. **FallDetectionThread**: builds the one-second window, runs the GRU and emits
-       `fall_detected` when a fall starts. This thread only feeds it poses (`push`) and reads its
-       state (`latest`, to draw in red, and `failed`);
-    3. **AlertThread** (not in test mode): stores the fall and e-mails it. This thread never
-       touches it.
+       `fall_detected` when a fall starts. This thread only sends it poses (`push`) and reads
+       `latest` (to draw in red) and `failed`.
+    3. **AlertThread** (not in test mode): saves the fall and sends the e-mail.
 
-    The source is a camera or a video file, and only two things differ between them (see `run`):
+    The source can be a camera or a video file:
 
-    * **Camera:** opened with the strategy's resolution and frame rate (the patient's risk level,
-      or an administrator's test profile). Its frames are live, so each one is timed by the clock.
-    * **Video file:** read as fast as it can be processed, so each frame is timed by its position
-      in the video (frame number / FPS). The thread ends on its own when the file runs out.
+    * **Camera:** opened with the resolution and FPS of the strategy. The time of each frame comes
+      from the clock.
+    * **Video file:** read as fast as possible. The time of each frame comes from its position in
+      the video (frame number / FPS). The thread ends when the file ends.
 
-    The constructor does no heavy work, because it runs in the GUI thread: opening the source and
-    starting MediaPipe happen at the start of `run`, so the window never freezes while they load.
-    To stop, call `requestInterruption()` and wait for `finished` instead of blocking the GUI thread.
+    Opening the source and starting MediaPipe are done in `run`, so the window does not freeze.
+    To stop the thread, call `requestInterruption()` and wait for `finished`.
 
-    Frames reach the interface through a single slot that only holds the newest one (see
-    `take_frame`): if the interface falls behind, old frames are dropped instead of piling up
-    as queued signals, so the picture never lags behind the camera. Every frame is analysed
-    before it is published, whether the interface shows it or not.
+    Only the newest frame is kept for the interface (see `take_frame`). If the interface is slow,
+    old frames are dropped, so the image never lags behind the camera. Every frame is analysed
+    even if it is not shown.
 
     Args:
-        source: OpenCV index of a camera (int) or the path of a video file (str).
-        strategy: Camera settings and model of this monitoring (for a file, see `strategy_for_file`).
-        fall_detection_thread: The thread that receives the poses (started by the controller).
+        source: Camera index (int) or path of a video file (str).
+        strategy: Camera settings and model (for a file, see `strategy_for_file`).
+        fall_detection_thread: The thread that receives the poses.
         parent: Parent object.
     """
 
-    frame_available = Signal()           # a new FramePacket is waiting in `take_frame`
-    source_failed = Signal(str)          # the source could not be opened or the pipeline failed
+    frame_available = Signal()           # a new FramePacket can be taken with `take_frame`
+    source_failed = Signal(str)          # the source could not be opened or something failed
 
     def __init__(self, source: int | str, strategy: MonitoringStrategy,
                  fall_detection_thread: FallDetectionThread, parent=None):
@@ -109,33 +105,33 @@ class VideoThread(QThread):
             self.source_label = f"camera {source}"
         else:
             self.source_label = f"video file {os.path.basename(source)}"
-        self._last_landmarks = None      # kept while nobody is found, so the drawing does not flicker
+        self._last_landmarks = None      # kept when nobody is found, so the drawing does not flicker
 
-        # The mailbox shared with the GUI thread: the newest frame, guarded by the lock.
+        # Newest frame, shared with the GUI thread and protected by a lock
         self._frame_lock = threading.Lock()
         self._latest_frame: FramePacket | None = None
 
     # ------------------------------------------------------------------ GUI thread
     def take_frame(self) -> FramePacket | None:
-        """Called from the GUI thread: returns the newest frame and empties the mailbox."""
+        """Returns the newest frame and clears it (called from the GUI thread)."""
         with self._frame_lock:
             packet, self._latest_frame = self._latest_frame, None
         return packet
 
     # ------------------------------------------------------------------ video thread
     def run(self):
-        """Opens the source, starts MediaPipe, processes frames until stopped, and releases everything."""
-        threading.current_thread().name = THREAD_NAME   # shown in the log as the thread name
+        """Opens the source, starts MediaPipe, processes frames until it is stopped and cleans up."""
+        threading.current_thread().name = THREAD_NAME   # name shown in the log
         fall_detection_thread = self.fall_detection_thread
 
-        # 1. Open the source: a camera with the strategy's settings, or a file with its own FPS.
+        # 1. Open the source: a camera with the strategy's settings, or a video file
         cap = cv2.VideoCapture(self.source)
         if isinstance(self.source, int):                 # camera
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.strategy.width)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.strategy.height)
             cap.set(cv2.CAP_PROP_FPS, self.strategy.fps)
-            frame_ms = None                              # live frames: timed by the clock
-        else:                                            # video file: timed by the position in the video
+            frame_ms = None                              # live frames: use the clock
+        else:                                            # video file: use the position in the video
             fps = cap.get(cv2.CAP_PROP_FPS)
             frame_ms = 1000 / (fps if fps > 1 else DEFAULT_FILE_FPS)
 
@@ -149,12 +145,12 @@ class VideoThread(QThread):
                 return
             logger.info("Starting %s with %s strategy", self.source_label, self.strategy.name)
 
-            # 2. Start MediaPipe (the fall model loads at the same time, in the other thread), then
-            #    wait for the model, so no frame of a video file goes by before it can be analysed.
+            # 2. Start MediaPipe (the fall model loads at the same time in the other thread)
+            #    and wait for the model, so no frame of a video is skipped.
             extractor = MediaPipeExtractor()
             fall_detection_thread.wait_until_ready()
 
-            # 3. One frame per turn, until "Stop" or the end of the source.
+            # 3. Process frames until "Detener" or the end of the source
             frame_index = 0
             while not self.isInterruptionRequested():
                 if fall_detection_thread.failed:
@@ -167,15 +163,15 @@ class VideoThread(QThread):
                 self._process_frame(frame, timestamp_ms, extractor, fall_detection_thread)
 
         except FallModelError:
-            # Never keep showing the video without a working model: it would look like monitoring.
+            # Stop if the model does not work, so it does not look like it is still monitoring
             logger.exception("The video pipeline stopped: the fall model cannot be used")
             self.source_failed.emit(MODEL_FAILED_MESSAGE)
         except Exception:
             logger.exception("The video pipeline stopped because of an unexpected error")
             self.source_failed.emit(Messages.UNEXPECTED_STOP)
         finally:
-            # 4. Release the source and MediaPipe. Before ending, let the fall detection thread
-            #    finish loading its model, so the controller can then stop it at once.
+            # 4. Release the source and MediaPipe. Wait for the fall model to finish loading
+            #    so the controller can stop that thread straight away.
             logger.info("Releasing resources...")
             cap.release()
             if extractor is not None:
@@ -184,23 +180,23 @@ class VideoThread(QThread):
 
     def _process_frame(self, frame, timestamp_ms: float, extractor: MediaPipeExtractor,
                        fall_detection_thread: FallDetectionThread) -> None:
-        """Runs the pipeline for one BGR frame and hands the results on."""
+        """Processes one BGR frame and sends the results on."""
         started = time.perf_counter()
 
-        # 1. Pose. If MediaPipe finds nobody, keep the last landmarks so the drawing does not flicker.
+        # 1. Pose. If nobody is found, keep the last points so the drawing does not flicker
         skeleton = extractor.extract_pose(frame_bgr=frame)
         if skeleton:
             self._last_landmarks = skeleton.landmarks_2d
         landmarks = self._last_landmarks
 
-        # 2. Privacy: blur the face before drawing, displaying or sending anything.
+        # 2. Privacy: blur the face before drawing, showing or sending anything
         if landmarks:
             censor_face(frame, landmarks)
 
-        # 3. Fall detection happens in the fall detection thread: hand it the pose and move on.
+        # 3. Send the pose to the fall detection thread (it does not wait)
         fall_detection_thread.push(timestamp_ms, skeleton.pose if skeleton else None)
 
-        # 4. Drawing and telemetry, in red while the fall detection thread says the person is down.
+        # 4. Drawing and telemetry (in red while there is a fall)
         prediction = fall_detection_thread.latest
         is_fall = prediction is not None and prediction.is_fall
         pose_ms = (time.perf_counter() - started) * 1000
@@ -217,7 +213,7 @@ class VideoThread(QThread):
             draw_skeleton(frame, landmarks, color, size=2)
             draw_skeleton(skeleton_view, landmarks, color, size=4)
 
-            # Crop the skeleton panel around the person.
+            # Crop the skeleton image around the person
             crop = person_bounds(landmarks, width, height, margin=60)
             if crop:
                 x1, y1, x2, y2 = crop
@@ -228,8 +224,8 @@ class VideoThread(QThread):
             if all(hip.visibility > 0.5 for hip in hips):
                 centroid_y = (hips[0].y + hips[1].y) / 2
 
-        # 5. Leave the frame in the mailbox (replacing one the interface has not taken yet) and
-        #    ring the bell only if it was empty, so at most one signal is ever queued.
+        # 5. Save the frame for the interface (replacing the old one if it was not taken) and
+        #    only emit the signal if there was no frame waiting.
         telemetry = Telemetry(pose_ms=pose_ms, model_ms=prediction.model_ms if prediction else None,
                               confidence=confidence, centroid_y=centroid_y)
         packet = FramePacket(to_qimage(frame), to_qimage(skeleton_view), telemetry)

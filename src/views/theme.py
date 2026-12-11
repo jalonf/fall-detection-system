@@ -1,11 +1,9 @@
-"""Design tokens and the application-wide theme.
+"""Design values and theme of the application.
 
-The spacing, shared sizes, radii, durations and type styles of the interface are defined here once;
-the colours come from `src/palette.py` (without Qt, so the alert e-mail and the video thread can use
-them too). `style.qss` refers to the tokens through @TOKEN@ markers that `ThemeManager` fills in, and
-the painted components read the same classes, so the stylesheet and the painted widgets always agree.
-Sizes that belong to a single component (a dialog's width, a row's height) are constants of that
-component's module.
+Spacing, sizes, corner radii, animation times and text styles are defined here, and the colours
+come from `src/palette.py`. `style.qss` uses them through @TOKEN@ markers that `ThemeManager`
+replaces, and the custom painted widgets use the same classes, so everything looks the same.
+Sizes used by only one component are constants in the file of that component.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ from src.palette import Colors
 
 
 def qcolor(value: str, alpha: float = 1.0) -> QColor:
-    """QColor from a #RRGGBB token, with an optional opacity (0-1)."""
+    """Returns a QColor from a #RRGGBB colour, with an optional opacity (0-1)."""
     color = QColor(value)
     if alpha < 1.0:
         color.setAlphaF(alpha)
@@ -31,7 +29,7 @@ def qcolor(value: str, alpha: float = 1.0) -> QColor:
 
 
 def mix(first: str, second: str, amount: float) -> QColor:
-    """Linear blend between two tokens: 0 gives `first`, 1 gives `second`."""
+    """Mixes two colours: 0 gives `first` and 1 gives `second`."""
     a, b = QColor(first), QColor(second)
     return QColor(
         round(a.red() + (b.red() - a.red()) * amount),
@@ -43,7 +41,7 @@ def mix(first: str, second: str, amount: float) -> QColor:
 # ---------------------------------------------------------------------- typography
 @dataclass(frozen=True)
 class TypeSpec:
-    """One role of the type scale.
+    """Text style of one role.
 
     Attributes:
         px: Font size in pixels.
@@ -61,14 +59,14 @@ _WEIGHTS = {400: QFont.Weight.Normal, 600: QFont.Weight.DemiBold}
 
 
 class Type:
-    """Type scale. Labels take a role with `label.setProperty("type", role)`."""
+    """Text styles. A label gets one with `label.setProperty("type", role)`."""
 
     ROLES: ClassVar[dict[str, TypeSpec]] = {
         "display": TypeSpec(28, 600, 36, -0.2),
         "title-lg": TypeSpec(22, 600, 28, -0.1),
         "title-md": TypeSpec(16, 600, 22),
         "title-sm": TypeSpec(14, 600, 20),
-        "lead": TypeSpec(14, 400, 22),          # brand panel paragraph only
+        "lead": TypeSpec(14, 400, 22),          # only the text of the brand panel
         "body": TypeSpec(13, 400, 20),
         "body-strong": TypeSpec(13, 600, 20),
         "caption": TypeSpec(12, 400, 16),
@@ -81,7 +79,7 @@ class Type:
 
     @classmethod
     def font(cls, role: str, *, tabular: bool = False) -> QFont:
-        """Font of a role, based on the application font (its family and hinting)."""
+        """Returns the font of a role, based on the application font."""
         key = (role, tabular)
         font = cls._cache.get(key)
         if font is None:
@@ -110,12 +108,12 @@ class Type:
 
     @classmethod
     def reset_cache(cls) -> None:
-        """Forgets the fonts built so far (after the application font changes)."""
+        """Clears the saved fonts (when the application font changes)."""
         cls._cache.clear()
 
     @classmethod
     def qss(cls) -> str:
-        """`QLabel[type="<role>"]` rules, prepended to the stylesheet (the single source of truth)."""
+        """Returns the `QLabel[type="<role>"]` rules that are added to the stylesheet."""
         rules = []
         for role, spec in cls.ROLES.items():
             rules.append(
@@ -127,7 +125,7 @@ class Type:
 
 # ---------------------------------------------------------------------- spacing, sizes, shape, motion
 class Space:
-    """Spacing scale, base 4. Every margin, padding and gap comes from here."""
+    """Spacing values (multiples of 4). All margins and gaps use them."""
 
     S1 = 4
     S2 = 8
@@ -140,7 +138,7 @@ class Space:
 
 
 class Size:
-    """Fixed heights of controls and bars, and icon sizes, in pixels."""
+    """Heights of controls and bars, and icon sizes, in pixels."""
     H_SM = 28           # icon buttons in headers, filter combo
     H_MD = 36           # panel buttons and combos
     H_LG = 40           # form inputs and buttons
@@ -154,7 +152,7 @@ class Size:
 
 
 class Radius:
-    """Square containers (monitoring-console look); controls keep a barely softened corner."""
+    """Corner radii: square panels and slightly rounded controls."""
 
     R_SM = 2            # badges, checkboxes, tooltips, pills
     R_MD = 2            # buttons, inputs, segments, callouts
@@ -165,16 +163,15 @@ class Radius:
 class Motion:
     """Animation durations (ms) and easing curves.
 
-    Things that appear decelerate (`OUT`) and things that leave accelerate (`IN`), and leaving is
-    shorter than appearing. A cross-fade, where nothing moves, follows `FADE`, which is symmetrical,
-    so neither page is gone or there too early. Nothing ever blocks the user: a running transition
-    is finished at once when the next one starts.
+    Things that appear slow down at the end (`OUT`), things that leave speed up (`IN`), and
+    leaving is faster. Fades use `FADE`. If a new animation starts, the old one ends at once, so
+    the user never has to wait.
     """
-    FAST = 150          # small things leave: toasts, the confirmation dialog
-    BASE = 200          # small things appear; scrolling to a field
-    SLOW = 280          # pages and form sections slide
-    PAGE = 360          # whole screens cross-fade (sign-in and dashboard)
-    PULSE = 1200        # one beat of the fall-alert pulse
+    FAST = 150          # closing toasts and dialogs
+    BASE = 200          # opening small things, scrolling to a field
+    SLOW = 280          # pages and form sections
+    PAGE = 360          # change between screens (sign-in and dashboard)
+    PULSE = 1200        # one blink of the fall alert
     OUT = QEasingCurve.Type.OutCubic
     IN = QEasingCurve.Type.InCubic
     FADE = QEasingCurve.Type.InOutSine
@@ -182,7 +179,7 @@ class Motion:
 
 # ---------------------------------------------------------------------- widget helpers
 def set_props(widget: QWidget, **props) -> None:
-    """Sets dynamic properties used by the stylesheet and repolishes the widget once."""
+    """Sets properties used by the stylesheet and updates the style of the widget."""
     changed = False
     for name, value in props.items():
         if isinstance(value, bool):
@@ -199,7 +196,7 @@ def set_props(widget: QWidget, **props) -> None:
 
 def make_label(text: str = "", role: str = "body", tone: str | None = None, *,
                wrap: bool = False, parent: QWidget | None = None) -> QLabel:
-    """QLabel with a type role (and tone) from the scale."""
+    """Creates a QLabel with a text style (and colour tone)."""
     label = QLabel(text, parent)
     label.setProperty("type", role)
     if tone:
@@ -214,14 +211,14 @@ def make_tabular_label(text: str, role: str, tone: str | None = None, *, sample:
                        parent: QWidget | None = None) -> QLabel:
     """Creates a label with tabular figures, for clocks, durations and metrics.
 
-    Its font is set directly (no `type` property) so the `tnum` feature is kept; with a
-    `sample` its width is fixed, so updating it never relayouts.
+    All the digits have the same width, so the text does not move when it changes. With
+    `sample` the width of the label is fixed.
 
     Args:
         text: Initial text.
         role: Type role (see `Type.ROLES`).
         tone: Colour tone of the stylesheet, or None.
-        sample: The widest text it will show; fixes the label's width.
+        sample: Widest text it will show (it fixes the width).
         parent: Parent widget.
 
     Returns:
@@ -244,12 +241,12 @@ C = Colors
 class ThemeManager:
     """Applies the theme to the application: style, palette, font and stylesheet."""
     STYLESHEET = Path(__file__).with_name("style.qss")
-    ASSETS = Path(__file__).with_name("assets")   # stylesheet glyphs: combo arrow, check mark, radio dot
+    ASSETS = Path(__file__).with_name("assets")   # images of the stylesheet (arrows, check marks)
     _MARKER = re.compile(r"@([A-Z][A-Z0-9_]*)@")
 
     @classmethod
     def setup_theme(cls, app: QApplication) -> None:
-        """Fusion style, the full palette, the application font and the stylesheet (applied once)."""
+        """Applies the Fusion style, the palette, the font and the stylesheet (only once)."""
         app.setStyle("Fusion")
         app.setPalette(cls.palette())
         app.setFont(cls.app_font())
@@ -286,10 +283,10 @@ class ThemeManager:
 
     @classmethod
     def tokens(cls) -> dict[str, str]:
-        """Values of the @TOKEN@ markers: colours, spacing, sizes, radii and the assets folder.
+        """Returns the values of the @TOKEN@ markers: colours, spacing, sizes, radii and assets.
 
-        Qt resolves relative `url()`s against the working directory, not the stylesheet, so the
-        glyphs are referred to through @ASSETS@, the absolute path of `views/assets/`.
+        Qt reads relative `url()`s from the working directory, so @ASSETS@ is the full path of
+        `views/assets/`.
         """
         tokens: dict[str, str] = {"ASSETS": cls.ASSETS.as_posix()}
         for name, value in vars(Colors).items():
@@ -303,7 +300,7 @@ class ThemeManager:
 
     @classmethod
     def stylesheet(cls) -> str:
-        """Builds the stylesheet: the type rules and `style.qss` with its tokens filled in.
+        """Builds the stylesheet: the text rules and `style.qss` with the tokens replaced.
 
         Raises:
             KeyError: If `style.qss` uses a token that does not exist.

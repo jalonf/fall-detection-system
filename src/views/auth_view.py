@@ -1,11 +1,9 @@
 """Sign-in and sign-up screen.
 
-Contract (used by `AuthController`): the view emits `login_requested(email, password)` and
-`register_requested(RegistrationData)`; the controller answers each request synchronously, before
-the signal returns, with one of `show_error(message, field)`, `show_signed_in()` or
-`show_account_created()`. The answer is data, never a sentence the view has to parse.
-The same instance is shown again after every logout: it resets itself when the navigator leaves it,
-and the coordinator calls `show_signed_out()` when it comes back.
+The view emits `login_requested(email, password)` and `register_requested(RegistrationData)`, and
+`AuthController` answers with `show_error(message, field)`, `show_signed_in()` or
+`show_account_created()`. The same screen is reused after each sign-out: it clears itself when it
+is left, and `show_signed_out()` is called when it comes back.
 """
 
 from __future__ import annotations
@@ -28,11 +26,11 @@ TOAST_TOP_INSET = 16
 
 
 class AuthView(ScreenView):
-    """Sign-in and sign-up screen: the brand panel on the left, the form pages on the right.
+    """Sign-in and sign-up screen: brand panel on the left and the forms on the right.
 
     Signals:
         login_requested(str, str): E-mail and password to sign in with.
-        register_requested(RegistrationData): The completed sign-up form.
+        register_requested(RegistrationData): Data of the sign-up form.
     """
     login_requested = Signal(str, str)
     register_requested = Signal(RegistrationData)
@@ -67,11 +65,11 @@ class AuthView(ScreenView):
 
     # ------------------------------------------------------------------ contract
     def show_error(self, message: str, field: RegistrationField | None = None) -> None:
-        """The controller refused the request: shown inline on the page that sent it (no toast).
+        """Shows an error from the controller on the form.
 
         Args:
-            message: What went wrong, for the user.
-            field: The sign-up field to point at, or None to show `message` in the form.
+            message: Error message for the user.
+            field: Sign-up field with the error, or None to show it on the form.
         """
         self._answered = True
         if self._current_page() is self.register_page:
@@ -80,17 +78,17 @@ class AuthView(ScreenView):
             self.login_page.show_server_error(message)
 
     def show_signed_in(self) -> None:
-        """Sign-in succeeded. The form stays locked while the dashboard opens."""
+        """Sign-in was correct. The form stays locked while the dashboard opens."""
         self._answered = True
         ToastHost.for_widget(self).success(Toasts.SIGNED_IN, title=Toasts.SIGNED_IN_TITLE)
 
     def show_account_created(self) -> None:
-        """Sign-up succeeded. The form stays locked while the dashboard (its Patients page) opens."""
+        """The account was created. The form stays locked while the dashboard opens."""
         self._answered = True
         ToastHost.for_widget(self).success(Toasts.ACCOUNT_CREATED, title=Toasts.ACCOUNT_CREATED_TITLE)
 
     def show_signed_out(self) -> None:
-        """Back after signing out (called by the coordinator)."""
+        """Called by the coordinator after signing out."""
         ToastHost.for_widget(self).success(Toasts.SIGNED_OUT, title=Toasts.SIGNED_OUT_TITLE)
 
     # ------------------------------------------------------------------ pages
@@ -107,11 +105,10 @@ class AuthView(ScreenView):
         self._unlock_if_unanswered()
 
     def _unlock_if_unanswered(self) -> None:
-        """Unlocks the page with a generic error when the controller did not answer.
+        """Unlocks the form with a generic error if the controller did not answer.
 
-        If the controller raised instead of answering (a database error, a password bcrypt
-        rejects...), PySide only prints the exception and the page would stay locked on
-        "Signing in…" for good.
+        If the controller raised an exception (for example a database error), the form would stay
+        locked on "Iniciando sesión…" forever.
         """
         if not self._answered:
             self.show_error(Common.UNEXPECTED_ERROR)
@@ -137,27 +134,26 @@ class AuthView(ScreenView):
     def resizeEvent(self, event) -> None:
         """Keeps the brand panel at 45 % of the width, between 440 and 860 px.
 
-        On wide screens it keeps growing (up to 860 px), so the form area beside it does not turn
-        into a wide empty white space around a small form.
+        On wide screens the panel grows too, so there is not a lot of empty space around the form.
         """
         super().resizeEvent(event)
         self._brand.set_target_width(max(440, min(860, round(self.width() * 0.45))))
 
     # ------------------------------------------------------------------ life cycle
     def entered(self) -> None:
-        """Toasts below the window's top edge, and the first field focused."""
+        """Places the toasts at the top and focuses the first field."""
         ToastHost.for_widget(self).set_top_inset(TOAST_TOP_INSET)
         self._current_page().focus_first()
 
     def left(self) -> None:
-        """The dashboard is shown: empty the forms (off screen) for the next sign-in."""
+        """Clears the forms for the next sign-in."""
         self.login_page.reset()
         self.register_page.reset()
         self._pages.setCurrentWidget(self.login_page)
 
     def keyPressEvent(self, event) -> None:
-        """Ignores Esc, which has no meaning on these screens."""
-        if event.key() == Qt.Key.Key_Escape:   # Esc does nothing on these screens
+        """Ignores the Esc key on these screens."""
+        if event.key() == Qt.Key.Key_Escape:
             event.accept()
             return
         super().keyPressEvent(event)

@@ -1,8 +1,8 @@
-"""Trains and evaluates the Random Forest that sets the patient's risk level.
+"""Trains and evaluates the Random Forest that decides the risk level of the patient.
 
-It logs the cross-validated AUC and the observed event rate per level, saves the confusion
-matrices in `docs/risk_assessment/` and stores the model, its questions and the limits of each
-level in `models/risk_model/risk_random_forest.joblib`.
+It logs the AUC of the cross-validation and the rate of accidents of each level, saves the
+confusion matrices in `docs/risk_assessment/` and saves the model, its questions and the limits of
+each level in `models/risk_model/risk_random_forest.joblib`.
 
     python -m training.risk_assessment.train_risk_model
 """
@@ -26,25 +26,25 @@ from training.risk_assessment.build_risk_dataset_esde import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-TARGET = "y_accident_home"             # accident at home in the last 12 months: the survey's closest proxy of a fall at home
+TARGET = "y_accident_home"             # accident at home in the last 12 months (the closest to a fall in the survey)
 LEVELS = ["LOW", "MEDIUM", "HIGH"]
 LEVEL_PERCENTILES = (50, 80)           # LOW: lowest 50 % of the probabilities, HIGH: highest 20 %
 RANDOM_STATE = 42
 
 
 def build_model() -> RandomForestClassifier:
-    """The Random Forest and its hyperparameters (chosen by comparing configurations with cross-validation)."""
+    """Creates the Random Forest (the hyperparameters were chosen with cross-validation)."""
     return RandomForestClassifier(
         n_estimators=500,        # number of trees
-        min_samples_leaf=30,     # every leaf groups at least 30 people: avoids memorizing individuals
-        max_features=3,          # each split only looks at 3 random questions: makes the trees different
+        min_samples_leaf=30,     # at least 30 people in each leaf, to avoid overfitting
+        max_features=3,          # each split uses 3 random questions, so the trees are different
         n_jobs=-1,
         random_state=RANDOM_STATE,
     )
 
 
 def save_confusion_matrices(y: pd.Series, levels: pd.Series) -> None:
-    """Draws one confusion matrix for each way of using the level: flag from MEDIUM, or flag only at HIGH."""
+    """Draws two confusion matrices: positive from MEDIUM, or positive only at HIGH."""
     rules = {"MEDIUM or HIGH": levels != "LOW", "HIGH only": levels == "HIGH"}
     _, axes = plt.subplots(1, len(rules), figsize=(11, 4))
     for ax, (rule, flagged) in zip(axes, rules.items()):
@@ -68,15 +68,15 @@ def main() -> None:
     X, y = data[PREDICTOR_COLUMNS], data[TARGET]
     logger.info("Loaded %d people, %d questions. People with the event: %.1f%%", len(X), X.shape[1], 100 * y.mean())
 
-    # 1. Cross-validation: every person is predicted by a model that has NOT seen them,
-    #    so the probabilities are honest (the final model would be too optimistic on its own data).
+    # 1. Cross-validation: each person is predicted by a model that has not seen them, so the
+    #    probabilities are realistic (the final model would be too optimistic with its own data).
     model = build_model()
     folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     probabilities = cross_val_predict(model, X, y, cv=folds, method="predict_proba")[:, 1]
     logger.info("Cross-validated AUC: %.3f (0.5 is chance, 1 is perfect)", roc_auc_score(y, probabilities))
 
     # 2. Risk levels: the limits are percentiles of those probabilities (the application uses
-    #    the same np.digitize, see src/ai/risk_assessor.py).
+    #    the same np.digitize in src/ai/risk_assessor.py).
     thresholds = np.percentile(probabilities, LEVEL_PERCENTILES).tolist()
     levels = pd.Series(np.array(LEVELS)[np.digitize(probabilities, thresholds)], name="level")
     report = y.groupby(levels).agg(people="count", events="sum", event_rate="mean").loc[LEVELS]
@@ -84,7 +84,7 @@ def main() -> None:
     logger.info("People and observed event rate per level:\n%s", report.round(3).to_string())
     save_confusion_matrices(y, levels)
 
-    # 3. Final model, trained with all the data, saved with what the application needs to use it.
+    # 3. Final model, trained with all the data and saved with what the application needs
     model.fit(X, y)
     importance = pd.Series(model.feature_importances_, index=X.columns).sort_values(ascending=False)
     logger.info("Most important questions:\n%s", importance.head(10).round(3).to_string())

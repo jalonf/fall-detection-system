@@ -1,7 +1,7 @@
-"""Overlay at the top of the video stage: the source bar.
+"""Bar at the top of the video: icon and name of the source.
 
-It shows the source's icon and name (40 px, only with an image or while starting). The
-monitoring status is not repeated here: the session card shows it. It never takes mouse input.
+It is only shown with an image or while starting. The state is not shown here because it is
+already in the session card. It does not receive mouse clicks.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ _PADDING = 12
 
 
 class StageOverlay(QWidget):
-    """Source bar painted over the top of the video (see the module docstring)."""
+    """Source bar painted over the top of the video."""
     def __init__(self, parent: QWidget):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -32,7 +32,7 @@ class StageOverlay(QWidget):
         """Changes the source shown.
 
         Args:
-            kind: "camera" or "file" (it picks the icon).
+            kind: "camera" or "file" (it decides the icon).
             label: Name of the source.
         """
         if (kind, label) != (self._kind, self._label):
@@ -43,7 +43,7 @@ class StageOverlay(QWidget):
         """Shows or hides the bar.
 
         Args:
-            visible: True with an image or while starting.
+            visible: True if there is an image or it is starting.
         """
         if visible != self._bar:
             self._bar = visible
@@ -51,7 +51,7 @@ class StageOverlay(QWidget):
 
     # ------------------------------------------------------------------ painting
     def resizeEvent(self, event) -> None:
-        """Drops the cached gradient; it is redrawn at the new width."""
+        """Removes the cached gradient, so it is drawn again with the new width."""
         super().resizeEvent(event)
         self._gradient = None
 

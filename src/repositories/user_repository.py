@@ -1,4 +1,4 @@
-"""Database access for user accounts, including password hashing."""
+"""Database operations for the user accounts (passwords are hashed with bcrypt)."""
 
 import logging
 
@@ -11,22 +11,22 @@ logger = logging.getLogger(__name__)
 
 
 def normalize_email(email: str) -> str:
-    """The e-mail as it is stored and compared: without surrounding spaces and in lower case.
+    """Returns the e-mail without spaces at the ends and in lower case.
 
-    E-mail addresses are used case-insensitively, so `Ana@x.com` and `ana@x.com` are one account.
+    This way `Ana@x.com` and `ana@x.com` are the same account.
     """
     return email.strip().lower()
 
 
 class UserRepository:
-    """Handles all database operations for the users."""
+    """Database operations for the users."""
 
     def create_user(self, name, email, phone, password, role):
-        """Hashes the password with bcrypt and saves the user in the DB (the e-mail in lower case)."""
+        """Saves a new user, with the password hashed with bcrypt and the e-mail in lower case."""
         email = normalize_email(email)
         try:
             logger.info("Attempting to create new user with email: %s", email)
-            # Hash the password (bcrypt, random salt): it is never stored in plain text
+            # The password is never saved as plain text: bcrypt with a random salt
             salt = bcrypt.gensalt()
             hashed_pw = bcrypt.hashpw(password.encode('utf-8'), salt)
             
@@ -44,17 +44,17 @@ class UserRepository:
             return None
 
     def get_user_by_email(self, email):
-        """Finds a user by their email, ignoring upper and lower case. Returns None if not found."""
+        """Finds a user by e-mail, ignoring upper and lower case. Returns None if not found."""
         email = normalize_email(email)
         logger.debug("Querying user by email: %s", email)
-        # LOWER() on the column too, so accounts stored before e-mails were normalized are still found.
+        # LOWER() on the column too, for old accounts saved before e-mails were lower-cased
         user = User.get_or_none(fn.LOWER(User.email) == email)
         if user is None:
             logger.debug("No user found with email: %s", email)
         return user
 
     def authenticate(self, email, plain_password):
-        """Returns the user whose e-mail and password these are, or None (one query).
+        """Returns the user if the e-mail and password are correct, otherwise None.
 
         Args:
             email: The e-mail typed in.

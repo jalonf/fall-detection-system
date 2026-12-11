@@ -1,15 +1,12 @@
-"""Dashboards: the screen a user sees once signed in.
+"""Dashboards: the screen shown after signing in.
 
-A dashboard is a shell: the top bar (the mark, the tabs or the page's title, the date and the
-account menu) over a stack of pages, one per tab. The pages do not know about each other or about the top bar; the dashboard switches
-between them (with a short cross-fade) and applies the rules that link them.
+A dashboard has a top bar (logo, tabs or title, date and account menu) and one page per tab.
+The dashboard changes between pages and connects them.
 
-* `AdminDashboardView`: one page, the administrators' monitoring (`AdminView`); no tabs.
-* `CaregiverDashboardView`: two tabs, Monitoring (`MonitorView`) and Patients (`PatientsPage`).
+* `AdminDashboardView`: only one page, the administrator's monitoring (`AdminView`).
+* `CaregiverDashboardView`: two tabs, monitoring (`MonitorView`) and patients (`PatientsPage`).
 
-Contract (used by `AppCoordinator`): the signal `logout_requested`, emitted once the user has
-confirmed signing out; `monitoring` and, for caregivers, `patients` are the pages their controllers
-drive.
+The dashboard emits `logout_requested` when the user signs out.
 """
 
 from __future__ import annotations
@@ -31,21 +28,21 @@ from src.views.monitor_view import MonitorView
 from src.views.screen_view import ScreenView
 from src.views.theme import Motion, Size, Space
 
-TAB_SHIFT = 12       # the page being left drifts this far towards the side it is left on
+TAB_SHIFT = 12       # pixels the old page moves during the tab change animation
 
 
 class DashboardView(ScreenView):
-    """Top bar over one page per tab; the first page is always the monitoring one.
+    """Top bar and one page per tab. The first page is always the monitoring page.
 
-    Subclasses build the pages (`_make_monitoring`, `_make_other_pages`) and name the tabs (`TABS`,
-    one per page) or, with a single page, give its `TITLE`.
+    Subclasses create the pages (`_make_monitoring`, `_make_other_pages`) and set the tab names
+    (`TABS`) or, if there is only one page, its `TITLE`.
 
     Signals:
-        logout_requested: The user chose Sign out and confirmed it if a monitoring was running.
+        logout_requested: The user signed out (and confirmed it if monitoring was running).
 
     Args:
         user_name: Name of the signed-in user.
-        user_role: Their role, shown under the name.
+        user_role: Role of the user, shown under the name.
         parent: Parent widget.
     """
     logout_requested = Signal()
@@ -82,23 +79,23 @@ class DashboardView(ScreenView):
 
     # ------------------------------------------------------------------ hooks
     def _make_monitoring(self) -> BaseMonitorView:
-        """Builds the monitoring page (the first tab)."""
+        """Creates the monitoring page (first tab)."""
         raise NotImplementedError
 
     def _make_other_pages(self) -> list[QWidget]:
-        """Builds the pages of the other tabs, in order."""
+        """Creates the pages of the other tabs, in order."""
         return []
 
     def _connect_pages(self) -> None:
-        """Connects the pages to each other, once they all exist."""
+        """Connects the pages to each other after they are created."""
 
     def _on_monitoring_state(self, _state: str) -> None:
-        """The monitoring page changed state (e.g. to lock tabs while it runs)."""
+        """Called when the monitoring state changes (for example, to lock tabs)."""
 
     # ------------------------------------------------------------------ tabs
     @Slot(int)
     def show_tab(self, index: int) -> None:
-        """Shows the page of a tab (ignored while that tab is locked)."""
+        """Shows the page of a tab (nothing happens if the tab is locked)."""
         if self.TABS and not self.topbar.tabs[index].isEnabled():
             self.topbar.set_current_tab(self._pages.currentIndex())
             return
@@ -109,18 +106,18 @@ class DashboardView(ScreenView):
         self._focus_page()
 
     def _focus_page(self) -> None:
-        """The monitoring page takes the keyboard focus when shown, so its shortcuts work at once."""
+        """Gives the keyboard focus to the monitoring page, so its shortcuts work."""
         if self._pages.currentWidget() is self.monitoring:
             self.monitoring.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _lock_tab(self, index: int, locked: bool, reason: str) -> None:
-        """Disables a tab (its tooltip says why) or enables it again."""
+        """Locks a tab (the tooltip says why) or unlocks it."""
         self.topbar.set_tab_enabled(index, not locked, reason)
 
     # ------------------------------------------------------------------ signing out
     @Slot()
     def _request_sign_out(self) -> None:
-        """Signs out, asking first if a monitoring is running (signing out stops it)."""
+        """Signs out. If monitoring is running, it asks first because it will be stopped."""
         if self._signing_out:
             return
         if self.monitoring.is_running() and not ConfirmDialog.ask(
@@ -132,15 +129,15 @@ class DashboardView(ScreenView):
 
     # ------------------------------------------------------------------ life cycle
     def entered(self) -> None:
-        """Closes the sign-in toasts; later toasts appear under the top bar."""
+        """Closes the sign-in messages. New ones appear under the top bar."""
         host = ToastHost.for_widget(self)
-        host.dismiss_all()      # "Signed in · Opening your dashboard…" has done its job
+        host.dismiss_all()      # close the "Sesión iniciada" message
         host.set_top_inset(Size.TOPBAR + Space.S4)
         self._focus_page()
 
 
 class AdminDashboardView(DashboardView):
-    """Dashboard of the administrators (testers): only the monitoring page, in test mode."""
+    """Dashboard of the administrators: only the monitoring page, in test mode."""
     TITLE = Monitor.ADMIN_TITLE
 
     def _make_monitoring(self) -> AdminView:
@@ -148,16 +145,15 @@ class AdminDashboardView(DashboardView):
 
 
 class CaregiverDashboardView(DashboardView):
-    """Dashboard of caregivers and medical staff: Monitoring and Patients tabs.
+    """Dashboard of caregivers and medical staff: monitoring and patients tabs.
 
-    Rules that link the two pages:
+    How the two pages are connected:
 
-    * the Patients page's list fills the monitoring page's patient selector;
-    * with no patients the Monitoring tab is disabled and the Patients tab is shown (the first thing
-      a new caregiver does is add the person they look after); with patients, the dashboard opens
-      on Monitoring;
-    * while a monitoring runs the Patients tab is locked, so the patient being monitored cannot be
-      deleted.
+    * the list of the Patients page fills the patient selector of the monitoring page;
+    * if there are no patients, the monitoring tab is locked and the Patients tab is shown;
+      otherwise the dashboard opens on the monitoring tab;
+    * while monitoring is running, the Patients tab is locked, so the monitored patient
+      cannot be deleted.
     """
     TABS = (Monitor.TAB_MONITORING, Monitor.TAB_PATIENTS)
     MONITORING_TAB, PATIENTS_TAB = 0, 1

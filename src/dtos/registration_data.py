@@ -1,25 +1,25 @@
-"""RegistrationData: what the sign-up form sends to the controller, and the fields it can reject."""
+"""RegistrationData: data that the sign-up form sends to the controller."""
 
 from dataclasses import dataclass
 from enum import Enum
 
 
 class RegistrationField(Enum):
-    """A sign-up field the controller can reject, so the form points at it (`AuthView.show_error`)."""
+    """Sign-up fields that the controller can mark as wrong."""
 
     EMAIL = "email"   # already in use
-    ROLE = "role"     # not one of the roles offered when signing up
+    ROLE = "role"     # not one of the sign-up roles
 
 
 @dataclass(frozen=True)
 class RegistrationData:
-    """The completed sign-up form: the caregiver's account (patients are added afterwards).
+    """Data of the sign-up form (patients are added later).
 
     Attributes:
         name: Full name of the caregiver.
-        email: E-mail used to sign in and to receive the fall alerts.
+        email: E-mail to sign in and to receive the fall alerts.
         phone: Phone number with country code.
-        password: The password as typed (the repository hashes it).
+        password: Password as typed (it is hashed in the repository).
         role: One of `domain.roles.SIGNUP_ROLES`.
     """
 

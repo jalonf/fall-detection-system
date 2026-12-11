@@ -1,1 +1,1 @@
-"""Fall-alert e-mail: template and sender."""
+"""Fall alert e-mail: the template and the sender."""

@@ -1,4 +1,4 @@
-"""Empty state: a 32 px icon in a 56 px tile, a title, a line of text and an optional action."""
+"""Empty state: an icon, a title, a line of text and an optional button."""
 
 from __future__ import annotations
 
@@ -12,21 +12,21 @@ from src.views.components.common.painting import draw_lines, wrap_text
 from src.views.components.common.spinner import make_rotation, paint_arc
 from src.views.theme import Colors, Type
 
-_TILE = 40          # room for the 32 px icon (painted without a tile behind it)
+_TILE = 40          # space for the 32 px icon
 _ICON = 32
 _MAX_TEXT = 360
 
 
 class EmptyState(QWidget):
-    """Centred icon (or spinner), title, text and optional action, for areas with no content.
+    """Icon (or spinner), title, text and optional button, for areas without content.
 
     Args:
-        on_dark: Drawn on the dark video stage.
-        primary_action: The action is the only way forward (a primary button, not a secondary one).
+        on_dark: If True, it is drawn on the dark video background.
+        primary_action: If True, the button is primary instead of secondary.
         parent: Parent widget.
 
     Signals:
-        action_clicked: The action button was pressed.
+        action_clicked: The button was pressed.
     """
     action_clicked = Signal()
 
@@ -53,11 +53,11 @@ class EmptyState(QWidget):
 
         Args:
             icon: Name of the icon, or None.
-            icon_color: Colour of the icon (or spinner); None uses the default.
+            icon_color: Colour of the icon (or spinner). If None, the default one.
             spinner: Show a spinner instead of the icon.
             title: Title.
             text: Line of text under the title.
-            action: Text of the action button, or None to hide it.
+            action: Text of the button, or None to hide it.
         """
         self._icon, self._icon_color, self._spinner = icon, icon_color, spinner
         self._title, self._text = title, text
@@ -137,7 +137,7 @@ class EmptyState(QWidget):
         if self._on_dark:
             painter.fillRect(self.rect(), QColor(Colors.S900))
 
-        # The icon sits straight on the background: no tile, no box around it.
+        # The icon is drawn directly on the background, without a box
         tile = self._tile_rect()
         icon_rect = QRectF(tile.center().x() - _ICON / 2, tile.center().y() - _ICON / 2, _ICON, _ICON)
         default_color = Colors.S300 if self._on_dark else Colors.N500

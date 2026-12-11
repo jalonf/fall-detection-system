@@ -1,9 +1,9 @@
-"""Texts the application shows (Spanish): its name, interface, messages, alert e-mail and video labels.
+"""All the texts shown by the application (in Spanish).
 
-The health questionnaire is the exception: its texts stay in `src/domain/questionnaire.py`, next to the
-values the risk model reads for each answer.
+The only exception is the health questionnaire, whose texts are in `src/domain/questionnaire.py`
+next to the values of each answer.
 
-Overline texts are already written in upper case here; the stylesheet never transforms text.
+Texts that are shown in capitals are already written in capitals here.
 """
 
 from __future__ import annotations
@@ -17,23 +17,23 @@ APP_DESCRIPTION = "Detección de caídas y control del riesgo"
 
 EM_DASH = "—"
 
-# What the interface shows for values that are stored or used by the code in English.
+# Spanish names for values that the code uses in English
 RISK_LEVEL_LABELS = {"LOW": "bajo", "MEDIUM": "medio", "HIGH": "alto"}
 ROLE_LABELS = {CAREGIVER: "Familiar / Cuidador", MEDICAL_STAFF: "Personal sanitario", ADMINISTRATOR: "Administrador"}
 
 
 def risk_level_label(level: str) -> str:
-    """Returns the Spanish name of a risk level ("alto" for "HIGH"); an unknown value is returned as it is."""
+    """Returns the Spanish name of a risk level ("alto" for "HIGH"), or the same value if unknown."""
     return RISK_LEVEL_LABELS.get(level, level)
 
 
 def role_label(role: str) -> str:
-    """Returns the Spanish name of a stored user role; an unknown value is returned as it is."""
+    """Returns the Spanish name of a role, or the same value if unknown."""
     return ROLE_LABELS.get(role, role)
 
 
 class Common:
-    """Texts shared by several screens."""
+    """Texts used in several screens."""
     CANCEL = "Cancelar"
     OPTIONAL = "Opcional"
     SHOW_PASSWORD = "Mostrar contraseña"
@@ -43,7 +43,7 @@ class Common:
 
 
 class Brand:
-    """Brand panel of the sign-in screens."""
+    """Left panel of the sign-in screens."""
     HEADLINE = "Detección de caídas continua y privada"
     PARAGRAPH = "Para personas mayores, en casa o en una residencia."
     FEATURES = (
@@ -79,7 +79,7 @@ class Form:
 
 
 class Register:
-    """Sign-up page: the caregiver's account only (patients are added afterwards)."""
+    """Sign-up page (patients are added later)."""
     TITLE = "Crear una cuenta"
     SUBTITLE = "Tu cuenta de cuidador. Después podrás añadir a las personas que cuidas."
     CREATE = "Crear cuenta"
@@ -113,7 +113,7 @@ class Register:
 
 
 class PatientForm:
-    """New patient form: who they are and the health questionnaire that sets their risk level."""
+    """New patient form: patient data and health questionnaire."""
     BACK_TO_PATIENTS = "Pacientes"
     TITLE = "Nuevo paciente"
     SUBTITLE = ("Responde a todas las preguntas sobre la persona que cuidas. Las respuestas fijan su nivel de riesgo, "
@@ -138,7 +138,7 @@ class PatientForm:
 
 
 class Patients:
-    """Patients page: the caregiver's patients, add and delete."""
+    """Patients page: list, add and delete patients."""
     TITLE = "Pacientes"
     SUBTITLE = "Las personas que cuidas. El nivel de riesgo de cada una ajusta la monitorización."
     COUNT_ONE = "1 paciente"
@@ -164,12 +164,12 @@ class Patients:
 
 
 class Monitor:
-    """Dashboards: top bar, session card, video panel and alerts."""
+    """Monitoring screens: top bar, session card, video panel and alerts."""
     TAB_MONITORING = "En directo"
     TAB_PATIENTS = "Pacientes"
     TAB_MONITORING_LOCKED = "Añade antes un paciente"
     TAB_PATIENTS_LOCKED = "Detén la monitorización para gestionar pacientes"
-    ADMIN_TITLE = "Pruebas de detección"      # the administrators' single page
+    ADMIN_TITLE = "Pruebas de detección"      # title of the administrator page
     SIGN_OUT = "Cerrar sesión"
     SIGN_OUT_SHORTCUT = "Ctrl+Shift+Q"
     ACCOUNT_TIP = "Cuenta"
@@ -192,7 +192,7 @@ class Monitor:
     CAMERA_SPEC_TEST_TIP = "Resolución y fotogramas del perfil de prueba de riesgo {level}"
     FILE_SPEC = "Se analiza a sus propios fps"
 
-    # Administrators (testers): no patient, a test profile instead, and nothing is stored or e-mailed.
+    # Administrators: test profile instead of patient, nothing is saved or e-mailed
     STRIP_TEST_PROFILE = "PERFIL DE PRUEBA"
     TEST_PROFILES: ClassVar[dict[str, str]] = {"LOW": "Riesgo bajo", "MEDIUM": "Riesgo medio", "HIGH": "Riesgo alto"}
     TEST_PROFILE_COMBO = "Perfil de prueba"
@@ -277,12 +277,12 @@ class Log:
     )
     CONFIRM_CLEAR_ACTION = "Vaciar registro"
     TABLE_NAME = "Eventos"
-    # The keys are the event types the code uses; the values are what the log shows.
+    # Event types used in the code and the label shown in the log
     KIND_LABELS: ClassVar[dict[str, str]] = {"INFO": "INFO", "ERROR": "ERROR", "ALERT": "ALERTA"}
 
 
 class Pose:
-    """Pose analysis panel (administrators)."""
+    """Pose analysis panel (only for administrators)."""
     TITLE = "Análisis de la pose"
     SUBTITLE = "33 puntos"
     SKELETON = "ESQUELETO"
@@ -299,7 +299,7 @@ class Pose:
 
 
 class Toasts:
-    """Toasts of the sign-in screen: signed in, account created and signed out."""
+    """Messages of the sign-in screen: signed in, account created and signed out."""
 
     SIGNED_IN_TITLE = "Sesión iniciada"
     SIGNED_IN = "Abriendo tu panel…"
@@ -311,7 +311,7 @@ class Toasts:
 
 
 class Messages:
-    """Errors and event log entries raised by controllers and threads."""
+    """Errors and log messages from the controllers and threads."""
     REQUIRED_FIELDS = "Rellena todos los campos obligatorios."
     BAD_CREDENTIALS = "Correo o contraseña incorrectos. Inténtalo de nuevo."
     INVALID_ROLE = "Elige un rol válido."
@@ -337,7 +337,7 @@ class Messages:
 
 
 class Email:
-    """Fall alert e-mail: sender, subject and both bodies (`src/notifications/`)."""
+    """Fall alert e-mail: sender, subject and body."""
     SENDER = "Alertas {app}"
     SUBJECT = "{app}: alerta de caída - {patient}"
     ATTACHMENT_NAME = "caida.jpg"
@@ -359,20 +359,20 @@ class Email:
 
 
 class Video:
-    """Labels drawn on the video. Without accents: OpenCV's fonts cannot draw them."""
+    """Labels drawn on the video. Without accents because OpenCV cannot draw them."""
     PERSON = "PERSONA"
     FALL = "ALERTA"
 
 
 def event_count(shown: int, total: int) -> str:
-    """Returns the event log's counter text.
+    """Returns the text of the event counter.
 
     Args:
-        shown: Events that pass the filter.
-        total: Events in the log.
+        shown: Events shown with the current filter.
+        total: Total events in the log.
 
     Returns:
-        "3 eventos", or "2 de 3 eventos" while a filter hides some.
+        "3 eventos", or "2 de 3 eventos" if the filter hides some.
     """
     if shown != total:
         return Log.COUNT_FILTERED.format(shown=shown, total=total)

@@ -1,18 +1,18 @@
-"""FallAlert: the content of the fall-alert e-mail."""
+"""FallAlert: the data of the fall alert e-mail."""
 
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class FallAlert:
-    """What the caregiver is told about a fall.
+    """Information about a fall that is sent to the caregiver.
 
     Attributes:
-        patient_name: Who fell (the user's name when there is no patient).
-        medical_notes: The patient's medical notes, or "Sin notas" (`Messages.NO_NOTES`).
-        probability: The model's probability (0-1) for the fall.
-        timestamp: When it was detected, already formatted for the e-mail.
-        snapshot: JPEG of the incident frame, kept only in memory (never written to disk), or None.
+        patient_name: Name of the person who fell (the user's name if there is no patient).
+        medical_notes: Medical notes of the patient, or "Sin notas".
+        probability: Probability (0-1) given by the model.
+        timestamp: Date and time of the fall, already formatted.
+        snapshot: JPEG of the frame of the fall (only kept in memory, never saved), or None.
     """
 
     patient_name: str

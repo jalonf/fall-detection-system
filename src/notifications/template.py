@@ -1,12 +1,12 @@
-"""Fall-alert e-mail: plain-text and HTML bodies, styled with the application's colour tokens (`src/palette.py`)."""
+"""Fall alert e-mail: text and HTML versions, with the colours of the application (`src/palette.py`)."""
 
 from html import escape
 
 from src.palette import Colors
 from src.strings import APP_DESCRIPTION, APP_NAME, Email
 
-# E-mail clients ignore custom fonts and stylesheets, so every style is inline and the stacks
-# below start with Segoe UI, the application's font (`ThemeManager.app_font`), then system fallbacks.
+# E-mail clients ignore stylesheets and custom fonts, so all the styles are inline. The fonts
+# start with Segoe UI (the application's font) and then common system fonts.
 _FONT_UI = "'Segoe UI', -apple-system, BlinkMacSystemFont, Inter, 'Helvetica Neue', Roboto, Arial, sans-serif"
 _FONT_MONO = "'Cascadia Mono', 'SF Mono', Consolas, Menlo, monospace"
 
@@ -21,7 +21,7 @@ def render_fall_alert_email(
     medical_info: str,
     has_attachment: bool = False,
 ) -> tuple[str, str]:
-    """Renders the fall notification as (plain_text, html)."""
+    """Builds the fall alert e-mail and returns (plain_text, html)."""
     confidence = max(0.0, min(1.0, probability))
     confidence_pct = f"{confidence * 100:.1f}%"
     bar_width = max(2, round(confidence * 100))
@@ -42,7 +42,7 @@ def render_fall_alert_email(
         f"{footer}"
     )
 
-    # User-provided text goes into the HTML, so it is escaped.
+    # Text written by the user is escaped before putting it in the HTML
     patient_html = escape(patient_name)
     timestamp_html = escape(timestamp)
     notes_html = escape(medical_info).replace("\n", "<br>")

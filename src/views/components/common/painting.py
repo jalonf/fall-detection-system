@@ -1,4 +1,4 @@
-"""Painting helpers shared by the painted components: soft shadows, wrapped text, small widgets."""
+"""Painting functions used by the custom widgets: shadows, text in several lines and small widgets."""
 
 from __future__ import annotations
 
@@ -33,11 +33,10 @@ from src.views.theme import Colors
 @lru_cache(maxsize=48)
 def shadow_pixmap(width: int, height: int, radius: int, blur: int, offset_y: int, alpha: float,
                   dpr: float) -> QPixmap:
-    """Gaussian shadow of a rounded rectangle, `blur` pixels of margin on every side.
+    """Returns the shadow of a rounded rectangle, with `blur` pixels of margin on each side.
 
-    The pixmap is (width + 2 * blur) x (height + 2 * blur) logical pixels; draw it at the card's
-    top-left minus `blur`. It is blurred once and cached, so floating widgets above live video
-    never blur again while they repaint.
+    The image is (width + 2 * blur) x (height + 2 * blur) and is drawn at the top-left corner of
+    the card minus `blur`. It is cached, so it is not calculated again on every repaint.
     """
     full = QSize(width + 2 * blur, height + 2 * blur)
     source = QImage(round(full.width() * dpr), round(full.height() * dpr), QImage.Format.Format_ARGB32_Premultiplied)
@@ -98,7 +97,7 @@ def _wrapped(text: str, font_key: str, width: int, max_lines: int) -> tuple[str,
 
 
 def wrap_text(text: str, font: QFont, width: int, max_lines: int = 3) -> tuple[str, ...]:
-    """Lines of `text` wrapped to `width`; the last one is elided when more would be needed."""
+    """Splits `text` into lines that fit in `width` (the last one is cut with "…" if needed)."""
     key = font.key()
     _FONTS.setdefault(key, QFont(font))
     return _wrapped(text, key, max(1, int(width)), max_lines)
@@ -106,7 +105,7 @@ def wrap_text(text: str, font: QFont, width: int, max_lines: int = 3) -> tuple[s
 
 def draw_lines(painter: QPainter, lines: tuple[str, ...], x: float, y: float, width: float,
                line_height: int, align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignLeft) -> float:
-    """Draws one line per `line_height`; returns the y below the last line."""
+    """Draws the lines one under the other and returns the y position under the last one."""
     for line in lines:
         painter.drawText(QRectF(x, y, width, line_height), int(align | Qt.AlignmentFlag.AlignVCenter), line)
         y += line_height
@@ -114,14 +113,14 @@ def draw_lines(painter: QPainter, lines: tuple[str, ...], x: float, y: float, wi
 
 
 def crisp(rect: QRectF, pen_width: float = 1.0) -> QRectF:
-    """Rectangle shifted half a pen so a 1 px stroke falls on whole pixels."""
+    """Moves the rectangle half a pixel so a 1 px line is drawn sharp."""
     half = pen_width / 2
     return rect.adjusted(half, half, -half, -half)
 
 
 # ---------------------------------------------------------------------- small widgets
 class IconView(QLabel):
-    """An icon in a label, rendered for the screen's pixel ratio."""
+    """Label that shows an icon, drawn for the pixel ratio of the screen."""
 
     def __init__(self, name: str, color: str, size: int = 16, parent: QWidget | None = None):
         super().__init__(parent)
@@ -136,7 +135,7 @@ class IconView(QLabel):
 
         Args:
             name: Name of the icon.
-            color: New colour; None keeps the current one.
+            color: New colour. If None, it does not change.
         """
         if color:
             self._color = color
@@ -144,7 +143,7 @@ class IconView(QLabel):
 
 
 class Divider(QFrame):
-    """A 1 px line: horizontal (fills the width) or vertical with a fixed length."""
+    """A 1 px line, horizontal (full width) or vertical (fixed length)."""
 
     def __init__(self, color: str = Colors.N150, *, vertical: bool = False, length: int = 0,
                  parent: QWidget | None = None):
@@ -160,7 +159,7 @@ class Divider(QFrame):
 
 
 def transparent_scroll_area(widget: QWidget, *, horizontal: bool = False) -> QScrollArea:
-    """Frameless scroll area that lets its parent's background show through."""
+    """Creates a scroll area without border and with a transparent background."""
     area = QScrollArea()
     area.setFrameShape(QFrame.Shape.NoFrame)
     area.setWidgetResizable(True)
@@ -175,14 +174,14 @@ def transparent_scroll_area(widget: QWidget, *, horizontal: bool = False) -> QSc
 
 # ---------------------------------------------------------------------- surfaces
 class Surface(QWidget):
-    """A plain surface painted in one colour, optionally inside a 1 px border.
+    """Widget painted with one colour, with an optional 1 px border.
 
-    Opaque, so snapshots of it (page transitions) are too. The border is filled, not stroked: a
-    1 px pen on the edge loses a side at fractional scale factors.
+    It is opaque, so the images used in the page animations are too. The border is filled instead
+    of drawn with a pen, because with some screen scales a 1 px line can lose one side.
 
     Args:
-        color: The surface colour.
-        border: The border colour, or None.
+        color: Background colour.
+        border: Border colour, or None.
         parent: Parent widget.
     """
 

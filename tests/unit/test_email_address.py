@@ -1,4 +1,4 @@
-"""Unit tests of the e-mail address rule shared by the forms and `create_admin`."""
+"""Unit tests of the e-mail address rule used by the forms and `create_admin`."""
 
 import pytest
 

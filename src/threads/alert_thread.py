@@ -1,4 +1,4 @@
-"""Alert thread: stores every fall and e-mails the caregiver."""
+"""Alert thread: saves each fall and sends the e-mail to the caregiver."""
 
 import logging
 import time
@@ -17,41 +17,33 @@ from src.strings import Messages
 logger = logging.getLogger(__name__)
 
 THREAD_NAME = "alert-thread"
-EMAIL_COOLDOWN_S = 60      # at most one alert e-mail per minute; every fall is stored anyway
-SNAPSHOT_QUALITY = 85      # JPEG quality of the capture attached to the e-mail
+EMAIL_COOLDOWN_S = 60      # at most one e-mail per minute (all falls are saved anyway)
+SNAPSHOT_QUALITY = 85      # JPEG quality of the capture sent in the e-mail
 
 
 class AlertThread(QObject):
-    """Alert thread: stores each fall and sends the alert e-mail, without blocking the video or the window.
+    """Saves each fall and sends the alert e-mail without blocking the video or the window.
 
-    It is the third of the three threads of a caregiver's monitoring session (administrators test
-    without it): the controller creates it when monitoring starts (together with the
-    `VideoThread`), hands it each fall the `FallDetectionThread` reports, and closes it when
-    monitoring stops ("Stop", a camera that disconnects, signing out).
+    It is the third thread of a monitoring session (administrators do not use it). The controller
+    creates it, gives it each fall and closes it when monitoring stops.
 
-    The object is created and called in the GUI thread: `handle` returns at once and the work
-    runs in the alert thread itself, a single thread named `alert-thread` (a one-thread
-    `ThreadPoolExecutor`, which starts it with the first fall). There, in order, it:
+    `handle` is called from the GUI thread and returns straight away. The work is done in a
+    separate thread (`alert-thread`, a `ThreadPoolExecutor` with one worker). For each fall it:
 
-    1. stores the `FallEvent` in the database (with its own connection, opened and closed there)
-       and emits `fall_stored`;
-    2. encodes the capture as JPEG (only in memory) and sends the e-mail;
-    3. marks the event as notified and emits `notification_sent`.
+    1. saves the `FallEvent` in the database and emits `fall_stored`;
+    2. converts the capture to JPEG (only in memory) and sends the e-mail;
+    3. marks the fall as notified and emits `notification_sent`.
 
-    Falls are handled one after another, so there is never more than one alert thread. Every
-    fall is stored, but at most one e-mail goes out per `EMAIL_COOLDOWN_S`, so a person who
-    struggles on the floor does not flood the caregiver's inbox.
-
-    Both signals are emitted from the alert thread, so a receiver living in the GUI thread gets
-    them as queued calls.
+    Falls are processed one by one. All of them are saved, but only one e-mail is sent every
+    `EMAIL_COOLDOWN_S` seconds, so the caregiver does not get lots of e-mails for one fall.
 
     Signals:
-        fall_stored: A fall has just been stored in the database (the patient's fall count changed).
-        notification_sent(bool): Result of an alert e-mail.
+        fall_stored: A fall has been saved in the database.
+        notification_sent(bool): Whether the e-mail was sent.
 
     Args:
-        user: The signed-in caregiver; the e-mails go to their address.
-        patient: Their patient (whose falls are stored), or None (nothing is stored).
+        user: The signed-in caregiver (the e-mails go to them).
+        patient: The monitored patient, or None (then nothing is saved).
     """
 
     fall_stored = Signal()
@@ -67,16 +59,16 @@ class AlertThread(QObject):
 
     # ------------------------------------------------------------------ GUI thread
     def handle(self, probability: float, frame: QImage | None) -> bool:
-        """A fall has just started: queues storing it and, unless one was sent recently, e-mailing it.
+        """Queues a new fall to be saved and, if no e-mail was sent recently, e-mailed.
 
         Args:
-            probability: The model's probability (0-1) for the fall.
-            frame: The frame on screen when the fall was reported (face already blurred), or None.
+            probability: Probability (0-1) given by the model.
+            frame: Frame on screen when the fall was detected (face already blurred), or None.
 
         Returns:
-            True when an e-mail will be sent; False when only the fall is stored (an e-mail went
-            out less than `EMAIL_COOLDOWN_S` ago) or the service is closed. A failed e-mail does
-            not count towards that minute, so the next fall tries again.
+            True if an e-mail will be sent. False if the fall is only saved (an e-mail was sent
+            less than `EMAIL_COOLDOWN_S` ago) or the thread is closed. If an e-mail fails, the
+            next fall tries again.
         """
         if self._closed:
             return False
@@ -90,29 +82,29 @@ class AlertThread(QObject):
         return send_email
 
     def shutdown(self) -> None:
-        """Takes no more falls. The ones already queued are still stored and e-mailed.
+        """Stops taking new falls. The ones already queued are still saved and e-mailed.
 
-        It does not wait: stopping or signing out never blocks on the SMTP server. Python waits for the
-        alert thread before the program exits, so no queued alert is lost.
+        It does not wait, so stopping or signing out is never blocked by the e-mail server.
+        Python waits for this thread before the program exits, so no alert is lost.
         """
         self._closed = True
         self._executor.shutdown(wait=False)
 
     # ------------------------------------------------------------------ alert thread
     def _process(self, probability: float, frame: QImage | None, timestamp: str, send_email: bool) -> None:
-        """Runs in the alert thread, one fall at a time: store it, e-mail it, mark it as notified."""
+        """Runs in the alert thread: saves the fall, sends the e-mail and marks it as sent."""
         try:
-            # 1. Store the fall, with this thread's own connection (opened and closed here).
+            # 1. Save the fall (this thread uses its own database connection)
             fall_event = None
             if self.patient is not None:
                 with db.connection_context():
                     fall_event = FallRepository().create_fall_event(self.patient, probability)
                 if fall_event is not None:
-                    self.fall_stored.emit()   # queued to the GUI thread: the Patients page reloads its counts
+                    self.fall_stored.emit()   # the Patients page updates its counts
             if not send_email:
                 return
 
-            # 2. E-mail it, with the capture attached (encoded in memory, never written to disk).
+            # 2. Send the e-mail with the capture (it is never saved to disk)
             alert = FallAlert(
                 patient_name=getattr(self.patient, "name", None) or self.user.name,
                 medical_notes=getattr(self.patient, "medical_notes", None) or Messages.NO_NOTES,
@@ -122,14 +114,14 @@ class AlertThread(QObject):
             )
             ok = EmailNotifier(self.user.email).send(alert)
             if not ok:
-                self._last_email_at = float("-inf")   # a failed e-mail does not count: the next fall tries again
+                self._last_email_at = float("-inf")   # failed, so the next fall can try again
 
-            # 3. Mark it as notified and tell the interface (the signal is queued to the GUI thread).
+            # 3. Mark it as sent and tell the interface
             if ok and fall_event is not None:
                 with db.connection_context():
                     FallRepository().mark_notification_sent(fall_event)
             self.notification_sent.emit(ok)
-        except Exception:   # a failing alert must never kill the alert thread
+        except Exception:   # an error with one alert must not stop the thread
             logger.exception("Unexpected error while handling a fall alert")
             if send_email:
                 self._last_email_at = float("-inf")
@@ -137,15 +129,15 @@ class AlertThread(QObject):
 
 
 def encode_jpeg(image: QImage | None) -> bytes | None:
-    """JPEG of the image, in memory (nothing is written to disk), or None.
+    """Converts the image to JPEG in memory (nothing is saved to disk).
 
-    QImage is safe to use outside the GUI thread, so this runs in the alert thread.
+    QImage can be used outside the GUI thread, so this runs in the alert thread.
 
     Args:
         image: The frame to encode, or None.
 
     Returns:
-        The JPEG bytes, or None when there is no image or it could not be encoded.
+        The JPEG bytes, or None if there is no image or it could not be converted.
     """
     if image is None or image.isNull():
         return None

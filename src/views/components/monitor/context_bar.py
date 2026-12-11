@@ -1,20 +1,14 @@
-"""Session card at the top of the monitoring screen's body.
+"""Session card at the top of the monitoring screen.
 
-It shows the patient, camera, status and duration: the main place where the monitoring
-state shows. It is a card like the panels under it (N0 fill, N200 border, square
-corners), separated from the top bar by the body's margin, so it reads as content rather
-than as part of the header.
+It shows the patient, the camera, the state and the duration of the monitoring.
 
-Each item is a small overline label with its value underneath, every value on a row of the same
-height so the labels line up. The items are packed from the left, separated by thin dividers. The
-first one is a selector with a badge next to it: caregivers pick the patient being monitored (with
-their risk badge); administrators, who have no patients, pick a test profile (with a TEST MODE
-badge). Then the camera's resolution and frame rate (set by that risk level; which camera is picked
-shows once, in the selector under the video) or the video file's name, the status and the duration.
+Each item has a small title with its value under it. The first item is a selector with a badge:
+caregivers choose the patient (with its risk badge) and administrators choose a test profile
+(with a test mode badge). Then come the camera settings (or the name of the video file), the
+state and the duration.
 
-During a fall alert the card turns R50 with an R200 border and a 3 px R600 bar on the left (like
-the alert rows of the event log), its status pulses and an Acknowledge button appears at the right
-end, in space that was already empty, so no item moves.
+During a fall alert the card turns red, the state blinks and the "Marcar como atendida" button
+appears on the right, in empty space, so nothing moves.
 """
 
 from __future__ import annotations
@@ -49,15 +43,15 @@ def _elide(label: QLabel, text: str, role: str, width: int, mode=Qt.TextElideMod
 
 
 class ContextBar(QWidget):
-    """The session card (see the module docstring).
+    """Session card (see the top of the file).
 
     Signals:
-        acknowledge_clicked: The user acknowledged the fall alert.
+        acknowledge_clicked: The user marked the fall alert as attended.
 
     Args:
-        caption: Overline of the first item ("PATIENT" or "TEST PROFILE").
-        selector: The combo of the first item.
-        badge: The badge next to it (risk level or TEST MODE).
+        caption: Title of the first item (patient or test profile).
+        selector: Combo box of the first item.
+        badge: Badge next to it (risk level or test mode).
         parent: Parent widget.
     """
     acknowledge_clicked = Signal()
@@ -73,7 +67,7 @@ class ContextBar(QWidget):
         layout.setContentsMargins(Space.S5, 1, Space.S4, 1)     # inside the 1 px border
         layout.setSpacing(0)
 
-        # The patient (or test profile) being monitored, and its badge.
+        # Patient (or test profile) and its badge
         selector_row = QHBoxLayout()
         selector_row.setContentsMargins(0, 0, 0, 0)
         selector_row.setSpacing(Space.S2)
@@ -82,7 +76,7 @@ class ContextBar(QWidget):
         selector_row.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
         self._add_item(layout, caption, selector_row)
 
-        # Camera: its capture settings; video file: its name.
+        # Camera settings, or the name of the video file
         source_row = QHBoxLayout()
         source_row.setContentsMargins(0, 0, 0, 0)
         source_row.setSpacing(Space.S2)
@@ -100,7 +94,7 @@ class ContextBar(QWidget):
         self._add_item(layout, Monitor.STRIP_DURATION, self.duration, divider=True)
         layout.addStretch(1)
 
-        # Acknowledge, at the right end: it takes empty space, so nothing moves when it appears.
+        # "Marcar como atendida" button on the right (in empty space, so nothing moves)
         self.acknowledge = make_button(Monitor.ACKNOWLEDGE, "danger", "md", "check", tooltip=Monitor.ACKNOWLEDGE_TIP)
         self.acknowledge.clicked.connect(self.acknowledge_clicked)
         policy = self.acknowledge.sizePolicy()
@@ -121,7 +115,7 @@ class ContextBar(QWidget):
         column.addStretch(1)
         caption = make_label(label, "overline", "tertiary")
         column.addWidget(caption)
-        # Every value sits on a row as tall as the selector, so the captions above them line up.
+        # All the values have the height of the selector, so the titles are aligned
         row = QWidget()
         row.setFixedHeight(Size.H_SM)
         row_layout = value if isinstance(value, QHBoxLayout) else QHBoxLayout()
@@ -138,13 +132,13 @@ class ContextBar(QWidget):
 
     # ------------------------------------------------------------------ API
     def set_state(self, state: str) -> None:
-        """`state` is a monitoring state; the status indicator uses the same names for its kinds."""
+        """Shows a monitoring state (the status indicator uses the same names)."""
         self._state = str(state)
         if not self._alert:
             self.status.set_status(self._state, Monitor.STATUS_TEXT[self._state])
 
     def set_source(self, label: str | None, detail: str = "", tooltip: str = "", *, camera: bool = True) -> None:
-        """Shows the camera's settings ("1280 × 720 · 15 fps"), or a video file's name and a detail."""
+        """Shows the camera settings ("1280 × 720 · 15 fps"), or the name of the video file."""
         self.source_label.setText(Monitor.STRIP_CAMERA if camera else Monitor.STRIP_FILE)
         if label:
             _elide(self.source, label, "body-strong", _SOURCE_WIDTH, Qt.TextElideMode.ElideMiddle)
@@ -158,17 +152,17 @@ class ContextBar(QWidget):
         self.source.setToolTip(self.source.toolTip() or tooltip)
 
     def set_duration(self, text: str | None) -> None:
-        """Shows the run's duration.
+        """Shows the duration of the monitoring.
 
         Args:
-            text: "HH:MM:SS", or None for an em dash.
+            text: "HH:MM:SS", or None to show a dash.
         """
         if text != self.duration.text():
             self.duration.setText(text or EM_DASH)
             set_props(self.duration, tone="" if text else "tertiary")
 
     def set_alert(self, active: bool, count: int = 1) -> None:
-        """Shows the fall alert (with the number of falls since the last acknowledgement) or clears it."""
+        """Shows the fall alert (with the number of falls since it was last attended) or removes it."""
         changed = active != self._alert
         self._alert = active
         if active:
@@ -181,7 +175,7 @@ class ContextBar(QWidget):
             self.update()
 
     def set_pulse_phase(self, phase: float) -> None:
-        """Moves the status triangle along the alert pulse.
+        """Changes the colour of the status triangle while it blinks.
 
         Args:
             phase: 0 to 1.
@@ -190,11 +184,11 @@ class ContextBar(QWidget):
 
     # ------------------------------------------------------------------ painting
     def sizeHint(self) -> QSize:
-        """Preferred size: its content's width and the fixed height."""
+        """Preferred size: width of the content and fixed height."""
         return QSize(self._layout.sizeHint().width(), Size.CONTEXT_BAR)
 
     def paintEvent(self, event) -> None:
-        """A card like `Panel`: fill and a 1 px border; red tones and a left bar during an alert."""
+        """Paints the card with a 1 px border (red with a bar on the left during an alert)."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         outline = QPainterPath()

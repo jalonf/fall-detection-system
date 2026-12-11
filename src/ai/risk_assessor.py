@@ -1,4 +1,4 @@
-"""Patient risk level from the health questionnaire answered when a patient is added (Random Forest)."""
+"""Risk level of a patient, calculated from the health questionnaire (Random Forest)."""
 
 import logging
 
@@ -13,9 +13,9 @@ logger = logging.getLogger(__name__)
 class RiskAssessor:
     """Estimates the fall risk level of a patient from the health questionnaire.
 
-    It uses the Random Forest trained in `training/risk_assessment/train_risk_model.py`. The model file
-    also stores the questions the model expects and the probability limits of each level, so
-    nothing about the model is repeated here. The file is read the first time it is needed.
+    It uses the Random Forest trained in `training/risk_assessment/train_risk_model.py`. The saved
+    file also has the list of questions and the limits of each level. It is loaded the first time
+    it is needed.
     """
 
     def __init__(self, model_path=RISK_MODEL):
@@ -24,7 +24,7 @@ class RiskAssessor:
 
     def _load(self) -> dict:
         if not self._saved:
-            import joblib  # with scikit-learn, only when the first patient is added
+            import joblib  # loaded only when the first patient is added
 
             self._saved = joblib.load(self._model_path)
             logger.info("Risk model loaded from: %s", self._model_path)

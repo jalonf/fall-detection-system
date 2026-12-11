@@ -16,8 +16,8 @@ def patient(make_user, make_patient):
 
 
 def test_create_fall_event(memory_db, patient):
-    """A fall is stored for the patient with its probability, a timestamp and no e-mail sent yet."""
-    # FallEvent stores naive local times (datetime.now), so the test compares with the same.
+    """A fall is saved with its probability, the time and the e-mail not sent yet."""
+    # FallEvent saves local times (datetime.now), so the test uses the same
     before = datetime.datetime.now()
     event = FallRepository().create_fall_event(patient, 0.87)
     after = datetime.datetime.now()
@@ -32,14 +32,14 @@ def test_create_fall_event(memory_db, patient):
 
 
 def test_mark_notification_sent(patient, make_fall):
-    """Marking a stored fall as notified saves the flag in the database."""
+    """Marking a fall as notified saves it in the database."""
     event = make_fall(patient)
     FallRepository().mark_notification_sent(event)
     assert FallEvent.get_by_id(event.id).notification_sent is True
 
 
 def test_mark_notification_sent_survives_a_database_failure(patient, make_fall, monkeypatch):
-    """If the flag cannot be saved, the error is logged and not raised (the alert thread goes on)."""
+    """If it cannot be saved, the error is logged and not raised (the alert thread continues)."""
     event = make_fall(patient)
 
     def failing_save(self, *args, **kwargs):

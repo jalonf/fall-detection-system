@@ -1,17 +1,17 @@
-"""PatientFormData: what the new patient form sends to the controller."""
+"""PatientFormData: data that the new patient form sends to the controller."""
 
 from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class PatientFormData:
-    """The completed new patient form.
+    """Data of the new patient form.
 
     Attributes:
         name: Full name of the patient.
-        medical_notes: Optional medical notes ("" when left empty).
-        risk_answers: Answers to the health questionnaire (`domain.questionnaire`), keyed by model
-            feature; the patient's risk level is calculated from them.
+        medical_notes: Optional medical notes ("" if empty).
+        risk_answers: Answers to the health questionnaire, by feature name. They are used
+            to calculate the risk level.
     """
 
     name: str

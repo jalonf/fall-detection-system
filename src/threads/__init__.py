@@ -1,1 +1,1 @@
-"""The threads of a monitoring session: VideoThread, FallDetectionThread and AlertThread."""
+"""Threads used while monitoring: VideoThread, FallDetectionThread and AlertThread."""

@@ -1,4 +1,4 @@
-"""Text inputs and combo boxes of the design system."""
+"""Text fields, check boxes and combo boxes of the application."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def _restyle_clear_button(edit: QLineEdit) -> None:
 
 def make_line_edit(placeholder: str = "", icon: str | None = None, *, clearable: bool = True,
                    size: str = "lg", parent: QWidget | None = None) -> QLineEdit:
-    """Line edit with an optional leading icon and a clear button."""
+    """Creates a text field with an optional icon on the left and a clear button."""
     edit = QLineEdit(parent)
     edit.setPlaceholderText(placeholder)
     edit.setFixedHeight(_HEIGHT[size])
@@ -47,10 +47,9 @@ def make_line_edit(placeholder: str = "", icon: str | None = None, *, clearable:
 
 
 class PasswordEdit(QLineEdit):
-    """Password field with a lock icon and a show / hide action.
+    """Password field with a lock icon and a button to show or hide it.
 
-    It takes at most 72 characters (a non-ASCII password can still pass 72 bytes: see
-    `password_policy.too_long`).
+    It takes at most 72 characters (bcrypt only uses 72 bytes, see `password_policy.too_long`).
 
     Args:
         placeholder: Placeholder text.
@@ -72,7 +71,7 @@ class PasswordEdit(QLineEdit):
         self._sync_toggle()
 
     def set_revealed(self, revealed: bool) -> None:
-        """Shows or hides the password's characters.
+        """Shows or hides the password.
 
         Args:
             revealed: True to show them.
@@ -94,7 +93,7 @@ class PasswordEdit(QLineEdit):
 
 
 class CheckBox(QCheckBox):
-    """Check box whose whole row is clickable."""
+    """Check box that can be clicked anywhere on its row."""
 
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)
@@ -102,12 +101,12 @@ class CheckBox(QCheckBox):
         self.setMinimumHeight(Type.line_height("body"))
 
     def hitButton(self, pos) -> bool:
-        """The whole row, label included, toggles the box."""
+        """Clicking anywhere on the row (also the text) changes the box."""
         return self.rect().contains(pos)
 
 
 class RadioButton(QRadioButton):
-    """Radio button whose whole row is clickable."""
+    """Radio button that can be clicked anywhere on its row."""
 
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)
@@ -115,12 +114,12 @@ class RadioButton(QRadioButton):
         self.setMinimumHeight(Type.line_height("body"))
 
     def hitButton(self, pos) -> bool:
-        """The whole row, label included, checks the button."""
+        """Clicking anywhere on the row (also the text) selects the button."""
         return self.rect().contains(pos)
 
 
 class ComboItemDelegate(QStyledItemDelegate):
-    """Popup rows of 32 px: hover N100, the current item P50 / P700 with a check mark."""
+    """Draws the 32 px rows of the combo list, with a tick on the selected item."""
 
     ROW = 32
 
@@ -129,12 +128,12 @@ class ComboItemDelegate(QStyledItemDelegate):
         self._combo = combo
 
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex) -> QSize:
-        """Every row of the popup is 32 px tall."""
+        """All the rows of the list are 32 px tall."""
         return QSize(option.rect.width(), self.ROW)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem,
               index: QModelIndex | QPersistentModelIndex) -> None:
-        """Paints a popup row: hover fill, and the current item in P50 with a tick."""
+        """Paints a row of the list (the selected one in blue with a tick)."""
         rect = option.rect
         current = index.row() == self._combo.currentIndex()
         hovered = bool(option.state & (QStyle.StateFlag.State_MouseOver | QStyle.StateFlag.State_Selected))
@@ -157,7 +156,7 @@ class ComboItemDelegate(QStyledItemDelegate):
 
 
 class Combo(QComboBox):
-    """Combo box sized md (36) or sm (28) whose popup items follow the design system."""
+    """Combo box of size md (36 px) or sm (28 px) with the style of the application."""
 
     def __init__(self, items: list[str] | tuple[str, ...] = (), *, size: str = "md", width: int | None = None,
                  accessible_name: str = "", parent: QWidget | None = None):

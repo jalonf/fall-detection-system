@@ -1,14 +1,13 @@
-"""Shows one screen at a time and owns the screens' life cycle.
+"""Shows one screen at a time and creates and destroys them.
 
-A `Screen` is a view (a `ScreenView`) and the controllers that drive it. `Navigator.show(screen)`:
+A `Screen` is a view and its controllers. `Navigator.show(screen)`:
 
-1. stops the controllers of the screen being left (`shutdown()`, e.g. it releases the camera) before
-   anything else, so no thread outlives its screen;
-2. cross-fades from the old view to the new one (`PageTransition`) and calls the new view's `entered()`;
-3. once the fade ends, calls the old view's `left()` and destroys it, unless that screen is
-   `persistent` (the sign-in screen, which is reused after every sign-out).
+1. stops the controllers of the old screen first (for example, it releases the camera);
+2. fades from the old view to the new one and calls `entered()` on the new view;
+3. when the fade ends, calls `left()` on the old view and destroys it, unless it is
+   `persistent` (the sign-in screen is reused).
 
-The navigator does not decide where to go: that is `AppCoordinator`'s job.
+The navigator does not decide which screen comes next, that is done by `AppCoordinator`.
 """
 
 from __future__ import annotations
@@ -28,23 +27,23 @@ logger = logging.getLogger(__name__)
 
 @dataclass(eq=False)
 class Screen:
-    """A view and the controllers that drive it (one per page of a dashboard).
+    """A view and its controllers (one for each page of a dashboard).
 
     Attributes:
-        view: The screen shown.
-        controllers: Its controllers; their `shutdown()` (if any) is called when leaving the screen.
-        persistent: Kept and reused after leaving it, instead of being destroyed.
+        view: The view that is shown.
+        controllers: Its controllers. Their `shutdown()` is called when leaving the screen.
+        persistent: If True, the screen is kept and reused instead of destroyed.
     """
     view: ScreenView
     controllers: tuple[object, ...] = ()
     persistent: bool = False
 
     def name(self) -> str:
-        """Returns the view's class name, for the log."""
+        """Returns the class name of the view (for the log)."""
         return type(self.view).__name__
 
     def stop(self) -> None:
-        """Lets the controllers release what they hold (camera, threads). Controllers without it are skipped."""
+        """Calls `shutdown()` on the controllers that have it, to release the camera and threads."""
         for controller in self.controllers:
             shutdown = getattr(controller, "shutdown", None)
             if callable(shutdown):
@@ -52,7 +51,7 @@ class Screen:
 
 
 class Navigator(QObject):
-    """Shows the screens in the window's central widget. A QObject owned by the window.
+    """Shows the screens inside the main window.
 
     Args:
         window: The main window.
@@ -66,7 +65,7 @@ class Navigator(QObject):
         self._stack = QStackedWidget()
         layout.addWidget(self._stack)
         window.setCentralWidget(host)
-        # The fade overlay lives in the central widget, so the window's toasts stay above it.
+        # The fade is inside the central widget, so the toasts stay on top of it
         self._transition = PageTransition(host, shift=0, duration=Motion.PAGE, crossfade=True)
         self._transition.finished.connect(self._on_transition_finished)
         self._current: Screen | None = None
@@ -74,16 +73,16 @@ class Navigator(QObject):
 
     @property
     def current(self) -> Screen | None:
-        """The screen shown now, or None before the first one."""
+        """The current screen, or None before the first one."""
         return self._current
 
     def show(self, screen: Screen) -> None:
-        """Makes `screen` the visible one (see the module docstring for the steps)."""
+        """Shows `screen` (the steps are explained at the top of this file)."""
         previous = self._current
         if previous is screen:
             return
         logger.info("Navigating from [%s] to [%s]", previous.name() if previous else "None", screen.name())
-        self._transition.finish()        # a fade still running ends now: its screen is released
+        self._transition.finish()        # end any fade that is still running
         if previous is not None:
             previous.stop()
             self._leaving.append(previous)
@@ -94,7 +93,7 @@ class Navigator(QObject):
         screen.view.entered()
 
     def shutdown(self) -> None:
-        """Stops the current screen's controllers (the window is closing)."""
+        """Stops the controllers of the current screen (when the window closes)."""
         self._transition.finish()
         if self._current is not None:
             self._current.stop()

@@ -8,10 +8,10 @@ logger = logging.getLogger(__name__)
 
 
 class FallRepository:
-    """Handles all database operations for fall events."""
+    """Database operations for the fall events."""
 
     def create_fall_event(self, patient, prediction_probability, notification_sent=False):
-        """Saves a new fall event record linked to a patient."""
+        """Saves a new fall for a patient."""
         try:
             logger.info("Attempting to create fall event for patient ID: %s with probability: %s", patient.id, prediction_probability)
             
@@ -27,7 +27,7 @@ class FallRepository:
             return None
 
     def mark_notification_sent(self, fall_event) -> None:
-        """Flags a stored fall event as notified by e-mail."""
+        """Marks a saved fall as sent by e-mail."""
         try:
             fall_event.notification_sent = True
             fall_event.save()

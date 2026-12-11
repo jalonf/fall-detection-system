@@ -1,4 +1,4 @@
-"""Sends the fall-alert e-mail through Gmail (SMTP over TLS)."""
+"""Sends the fall alert e-mail with Gmail (SMTP with TLS)."""
 
 import logging
 import os
@@ -12,21 +12,21 @@ from src.notifications.template import BRAND_NAME, render_fall_alert_email
 from src.paths import ENV_FILE
 from src.strings import Email
 
-# GMAIL_USER and GMAIL_APP_PASSWORD: from the .env in the project root, or next to Vigia.exe.
+# GMAIL_USER and GMAIL_APP_PASSWORD are read from the .env (project root or next to Vigia.exe)
 load_dotenv(ENV_FILE)
 
 logger = logging.getLogger(__name__)
 
 SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 465   # implicit TLS
+SMTP_PORT = 465   # SSL/TLS port
 SMTP_TIMEOUT = 15
 
 
 class EmailNotifier:
-    """Sends the fall alert through Gmail SMTP using an app password (see README).
+    """Sends the fall alert with Gmail, using an app password (see the README).
 
     Args:
-        email: Recipient of the alerts (the caregiver's account e-mail).
+        email: Who receives the alerts (the e-mail of the caregiver's account).
     """
 
     def __init__(self, email: str):
@@ -35,14 +35,14 @@ class EmailNotifier:
         self.gmail_app_password = os.getenv("GMAIL_APP_PASSWORD", "")
 
     def send(self, alert: FallAlert) -> bool:
-        """Sends the fall-alert e-mail, with the capture attached when there is one.
+        """Sends the fall alert e-mail, with the capture attached if there is one.
 
         Args:
-            alert: What to tell the caregiver.
+            alert: Information about the fall.
 
         Returns:
-            True when Gmail accepted the e-mail; False when it could not be sent (or the Gmail
-            credentials are not configured).
+            True if Gmail accepted the e-mail, False if it could not be sent (or the Gmail
+            account is not set up).
         """
         if not self.gmail_user or not self.gmail_app_password:
             logger.error("GMAIL_USER / GMAIL_APP_PASSWORD are not set: the alert e-mail was not sent")
@@ -57,7 +57,7 @@ class EmailNotifier:
         )
 
         msg = EmailMessage()
-        msg["From"] = f"{Email.SENDER.format(app=BRAND_NAME)} <{self.gmail_user}>"   # Gmail only allows the account itself
+        msg["From"] = f"{Email.SENDER.format(app=BRAND_NAME)} <{self.gmail_user}>"   # must be the Gmail account
         msg["To"] = self.email
         msg["Subject"] = Email.SUBJECT.format(app=BRAND_NAME, patient=alert.patient_name)
         msg.set_content(plain_text)

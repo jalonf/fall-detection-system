@@ -1,14 +1,11 @@
-"""Monitoring page of the administration screen, for the application's testers.
+"""Monitoring page of the administrators (the testers).
 
-Administrators have no patient. In the context strip, where the patient would be, they choose a test
-profile: the camera settings and fall model of a risk level. Everything runs in test mode
-(`AdminController`): falls are shown and logged, but never stored or e-mailed. The screen also analyses
-video files and shows the pose analysis panel (`skeleton_panel`, fed by `AdminController` through `show_pose`).
-The top bar around it belongs to the dashboard (`AdminDashboardView`).
+Administrators have no patients. Instead of a patient they choose a test profile (the camera
+settings and model of a risk level). Everything runs in test mode: falls are shown and logged but
+not saved or e-mailed. This page can also analyse video files and shows the pose analysis panel.
 
-Contract, on top of BaseMonitorView's: the signal `upload_requested(str)` (a video file to analyse),
-`test_profile()`, the chosen risk level ("LOW", "MEDIUM" or "HIGH") the controller reads when the
-camera starts, and `show_pose(skeleton, telemetry)` for every processed frame.
+It adds the signal `upload_requested(str)` (video file to analyse), `test_profile()` (chosen risk
+level) and `show_pose(skeleton, telemetry)` (called for each frame).
 """
 
 from __future__ import annotations
@@ -31,21 +28,21 @@ from src.views.components.monitor.skeleton_panel import SkeletonPanel
 from src.views.monitor_state import RUNNING
 
 SETTINGS_TEST_PROFILE = "admin/test_profile"
-DEFAULT_TEST_PROFILE = DEFAULT_RISK_LEVEL   # the strictest profile, as for a patient whose level is unknown
+DEFAULT_TEST_PROFILE = DEFAULT_RISK_LEVEL   # the strictest profile (HIGH)
 
 
 class _ProfileCombo(Combo):
-    """The test-profile selector: locked while a run is going, like the camera selector."""
+    """Selector of the test profile. It is locked while monitoring is running."""
 
     def set_state(self, state: str) -> None:
         self.setEnabled(state not in RUNNING)
 
 
 class AdminView(BaseMonitorView):
-    """Monitoring page of the administrators (testers), in test mode.
+    """Monitoring page of the administrators, in test mode.
 
     Signals:
-        upload_requested(str): Analyse the video file at this path.
+        upload_requested(str): Path of the video file to analyse.
     """
     upload_requested = Signal(str)
 
@@ -53,11 +50,11 @@ class AdminView(BaseMonitorView):
 
     # ------------------------------------------------------------------ contract
     def test_profile(self) -> str:
-        """Risk level whose camera settings and model the next camera run uses."""
+        """Risk level of the chosen test profile."""
         return RISK_LEVELS[self.profile_combo.currentIndex()]
 
     def show_pose(self, skeleton: QImage, telemetry: Telemetry) -> None:
-        """Shows the pose analysis of a processed frame (the skeleton image and the telemetry)."""
+        """Shows the skeleton image and the telemetry of a processed frame."""
         self.skeleton_panel.update_frame(skeleton)
         self.skeleton_panel.update_telemetry(telemetry)
 
@@ -91,7 +88,7 @@ class AdminView(BaseMonitorView):
         self._show_test_profile()
 
     def _show_test_profile(self) -> None:
-        """The strip shows the resolution and frame rate the chosen profile opens the camera with."""
+        """Shows the resolution and frame rate of the chosen profile."""
         level = self.test_profile()
         self._set_camera_profile(camera_spec(strategy_for(level)), Monitor.CAMERA_SPEC_TEST_TIP.format(level=risk_level_label(level)))
 

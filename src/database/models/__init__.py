@@ -1,1 +1,1 @@
-"""Peewee models of the database tables."""
+"""Peewee models (one per table)."""

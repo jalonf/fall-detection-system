@@ -1,4 +1,4 @@
-"""Segmented control: equal-width checkable segments with nothing selected until the user picks."""
+"""Segmented control: a row of buttons of the same width where only one can be selected."""
 
 from __future__ import annotations
 
@@ -10,14 +10,14 @@ from src.views.components.common.button import Button
 from src.views.components.common.painting import crisp
 from src.views.theme import Colors, Radius, Size, Type
 
-_PADDING = 24   # 12 px each side of a segment's text
+_PADDING = 24   # 12 px on each side of the text
 
 
 class SegmentedControl(QWidget):
-    """Equal-width checkable segments; nothing is selected until the user picks.
+    """Row of buttons of the same width. Nothing is selected until the user chooses one.
 
     Signals:
-        selection_changed(int): Index of the segment chosen.
+        selection_changed(int): Index of the chosen segment.
     """
     selection_changed = Signal(int)
 
@@ -56,13 +56,13 @@ class SegmentedControl(QWidget):
     # ------------------------------------------------------------------ API
     @staticmethod
     def minimum_width(labels) -> int:
-        """Returns the width the segments need to fit their labels at equal width.
+        """Returns the width needed so all the labels fit in segments of the same width.
 
         Args:
             labels: Label of each segment.
 
         Returns:
-            The width in pixels, borders included.
+            Width in pixels (with borders).
         """
         metrics = QFontMetrics(Type.font("body-strong"))
         widest = max((metrics.horizontalAdvance(label) for label in labels), default=0)
@@ -70,7 +70,7 @@ class SegmentedControl(QWidget):
 
     @staticmethod
     def fits(labels, width: int) -> bool:
-        """True when the labels fit in `width` both summed and as equal-width segments."""
+        """True if all the labels fit in `width` (with segments of the same width)."""
         metrics = QFontMetrics(Type.font("body-strong"))
         total = sum(metrics.horizontalAdvance(label) + _PADDING for label in labels)
         return total <= width and SegmentedControl.minimum_width(labels) <= width
@@ -80,7 +80,7 @@ class SegmentedControl(QWidget):
         return self._group.checkedId()
 
     def clear(self) -> None:
-        """Unchecks every segment."""
+        """Unselects all the segments."""
         self._group.setExclusive(False)
         for button in self.buttons:
             button.setChecked(False)
@@ -90,14 +90,14 @@ class SegmentedControl(QWidget):
         """Marks the control as invalid (red border) or valid.
 
         Args:
-            invalid: True to show the error state.
+            invalid: True to show the error.
         """
         if invalid != self._invalid:
             self._invalid = invalid
             self.update()
 
     def focus_target(self) -> QWidget:
-        """Returns the widget to focus: the checked segment, or the first one."""
+        """Returns the widget to focus: the selected segment, or the first one."""
         checked = self._group.checkedButton()
         return checked or self.buttons[0]
 
@@ -108,7 +108,7 @@ class SegmentedControl(QWidget):
 
     # ------------------------------------------------------------------ painting
     def paintEvent(self, event) -> None:
-        """Paints the outer border and the dividers between segments."""
+        """Paints the border and the lines between the segments."""
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = crisp(QRectF(self.rect()))

@@ -1,4 +1,4 @@
-"""FallEvent model: one detected fall of a patient."""
+"""FallEvent model: a fall detected for a patient."""
 
 import datetime
 
@@ -9,7 +9,7 @@ from src.database.models.patient import Patient
 
 
 class FallEvent(BaseModel):
-    """Model for logging model prediction and notifications."""
+    """Model for the fall events: when, the model's probability and if the e-mail was sent."""
     patient_id = ForeignKeyField(Patient, backref="falls", on_delete="CASCADE")
     timestamp = DateTimeField(default=datetime.datetime.now)
     prediction_probability = FloatField()

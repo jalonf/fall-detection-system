@@ -1,4 +1,4 @@
-"""User model: every account of the application, whatever its role."""
+"""User model: the accounts of the application (all roles)."""
 
 import datetime
 
@@ -7,15 +7,15 @@ from peewee import CharField, Check, DateTimeField
 from src.database.models.base_model import BaseModel
 from src.domain.roles import ROLES, is_admin
 
-# SQL list of the valid roles, for the table's CHECK constraint ('Family / Caregiver', 'Medical Staff', ...).
+# Valid roles written as an SQL list, for the CHECK constraint of the table
 _ROLE_VALUES = ", ".join("'" + role.replace("'", "''") + "'" for role in ROLES)
 
 
 class User(BaseModel):
-    """Model for the users table: every account, whatever its role (see `src/domain/roles.py`).
+    """Model for the users table (the roles are in `src/domain/roles.py`).
 
-    The role is checked twice: here before saving, and by a CHECK constraint in tables created from
-    now on, so not even a direct SQL insert can store an unknown role.
+    The role is checked in `save` and also by a CHECK constraint in the table, so an unknown role
+    cannot be saved even with plain SQL.
     """
     name = CharField()
     email = CharField(unique=True)
@@ -26,11 +26,11 @@ class User(BaseModel):
 
     @property
     def is_admin(self) -> bool:
-        """True when the account is an administrator."""
+        """True if the account is an administrator."""
         return is_admin(self)
 
     def save(self, *args, **kwargs):
-        """Saves the row after checking the role.
+        """Checks the role and saves the user.
 
         Raises:
             ValueError: If the role is not one of `roles.ROLES`.

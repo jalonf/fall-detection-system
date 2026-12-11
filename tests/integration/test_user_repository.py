@@ -15,7 +15,7 @@ def repo(memory_db):
 
 
 def test_create_user_stores_a_bcrypt_hash(repo, make_user):
-    """The password is stored as a bcrypt hash that matches it, never as plain text."""
+    """The password is saved as a bcrypt hash, never as plain text."""
     user = make_user(password="Secret1!")
     stored = User.get_by_id(user.id).password
     assert stored != "Secret1!"
@@ -31,7 +31,7 @@ def test_each_user_gets_a_different_salt(repo, make_user):
 
 
 def test_create_user_stores_the_email_normalised(repo, make_user):
-    """The e-mail is saved trimmed and in lower case."""
+    """The e-mail is saved without extra spaces and in lower case."""
     user = make_user(email="  Ana@Example.COM ")
     assert User.get_by_id(user.id).email == "ana@example.com"
 
@@ -56,20 +56,20 @@ def test_authenticate_an_unknown_email(repo, make_user):
 
 
 def test_emails_are_compared_without_case(repo, make_user):
-    """Signing in and looking up work whatever the case and surrounding spaces of the e-mail."""
+    """Signing in and searching work with any case and extra spaces in the e-mail."""
     user = make_user(email="ana@example.com", password="Secret1!")
     assert repo.authenticate("  ANA@Example.com ", "Secret1!") == user
     assert repo.get_user_by_email("Ana@EXAMPLE.com") == user
 
 
 def test_legacy_mixed_case_email_is_still_found(repo, memory_db):
-    """An account stored before e-mails were normalised (mixed case) is found by its lower-case e-mail."""
+    """An old account saved with capital letters is found with the e-mail in lower case."""
     legacy = User.create(name="Old", email="Old.User@Example.com", password="x", role=MEDICAL_STAFF)
     assert repo.get_user_by_email("old.user@example.com") == legacy
 
 
 def test_the_same_email_cannot_be_registered_twice(repo, make_user):
-    """A second account with the same e-mail (in any case) is rejected: `create_user` returns None."""
+    """A second account with the same e-mail (in any case) is rejected and `create_user` returns None."""
     make_user(email="ana@example.com")
     assert repo.create_user("Ana 2", "ANA@example.com", None, "Secret1!", MEDICAL_STAFF) is None
     assert User.select().count() == 1
@@ -82,7 +82,7 @@ def test_an_unknown_role_is_rejected(repo, memory_db):
 
 
 def test_administrator_accounts_are_users_too(repo, make_user):
-    """An administrator is an ordinary row with the administrator role."""
+    """An administrator is a normal user with the administrator role."""
     admin = make_user(email="admin@example.com", role=ADMINISTRATOR)
     assert admin.is_admin is True
     assert make_user(email="ana@example.com").is_admin is False

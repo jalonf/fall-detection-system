@@ -10,15 +10,15 @@ from PySide6.QtWidgets import QWidget
 
 
 def add_shortcut(widget: QWidget, keys: tuple[str, ...], slot: Callable[[], object]) -> QAction:
-    """Adds a shortcut that works while the focus is anywhere inside `widget`.
+    """Adds a keyboard shortcut that works when the focus is inside `widget`.
 
     Args:
-        widget: The page that owns the shortcut.
-        keys: Its key sequences, e.g. ("Ctrl+Return", "Ctrl+Enter").
-        slot: What it does.
+        widget: Page of the shortcut.
+        keys: Key combinations, for example ("Ctrl+Return", "Ctrl+Enter").
+        slot: Function that is called.
 
     Returns:
-        The action, e.g. to enable or disable the shortcut.
+        The action (for example, to enable or disable the shortcut).
     """
     action = QAction(widget)
     action.setShortcuts([QKeySequence(key) for key in keys])

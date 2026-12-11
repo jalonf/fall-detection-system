@@ -1,7 +1,7 @@
-"""Event log: a feed of the session's events, newest first, with a type filter.
+"""Event log: list of the events of the session, newest first, with a filter by type.
 
-Each event is a two-line row (type badge and time, then the description), so the log reads
-naturally in a narrow, tall column without cutting the descriptions.
+Each event uses two lines (type and time, then the description), so the descriptions fit in a
+narrow column.
 """
 
 from __future__ import annotations
@@ -57,20 +57,20 @@ ROW_HEIGHT = 56
 _PADDING = 16
 BADGE_VARIANTS = {"INFO": "neutral", "ERROR": "danger", "ALERT": "danger-solid"}
 SETTINGS_FILTER = "monitor/log_filter"
-_FILTER_CHROME = 48     # popup row: 12 px before the text, 36 after it for the check mark
+_FILTER_CHROME = 48     # extra space in the filter list (12 px before the text, 36 after it)
 _ROOT = QModelIndex()
 
 
 @dataclass(frozen=True)
 class LogEntry:
-    """One event of the log: when, its type (INFO, ERROR or ALERT) and its description."""
+    """One event of the log: time, type (INFO, ERROR or ALERT) and description."""
     time: QTime
     kind: str
     message: str
 
 
 class EventLogModel(QAbstractTableModel):
-    """The session's events, newest first, at most `MAX_ROWS`."""
+    """Events of the session, newest first (at most `MAX_ROWS`)."""
     TypeRole = Qt.ItemDataRole.UserRole + 1
     TimeRole = Qt.ItemDataRole.UserRole + 2
     MessageRole = Qt.ItemDataRole.UserRole + 3
@@ -81,7 +81,7 @@ class EventLogModel(QAbstractTableModel):
         self._rows: list[LogEntry] = []      # newest first
 
     def rowCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> int:
-        """Returns the number of events (it is a flat list)."""
+        """Returns the number of events."""
         return 0 if parent.isValid() else len(self._rows)
 
     def columnCount(self, parent: QModelIndex | QPersistentModelIndex = _ROOT) -> int:
@@ -89,7 +89,7 @@ class EventLogModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(Log.COLUMNS)
 
     def data(self, index: QModelIndex | QPersistentModelIndex, role: int = Qt.ItemDataRole.DisplayRole):
-        """Returns an event's time, type or description for the display and custom roles."""
+        """Returns the time, type or description of an event, depending on the role."""
         if not index.isValid():
             return None
         entry = self._rows[index.row()]
@@ -114,12 +114,12 @@ class EventLogModel(QAbstractTableModel):
         return None
 
     def add_event(self, kind: str, message: str, when: QTime | None = None) -> None:
-        """Adds an event at the top, dropping the oldest one past `MAX_ROWS`.
+        """Adds an event at the top and removes the oldest one if there are more than `MAX_ROWS`.
 
         Args:
             kind: "INFO", "ERROR" or "ALERT".
             message: Description.
-            when: Time of the event; None uses the current time.
+            when: Time of the event. If None, the current time.
         """
         if len(self._rows) >= self.MAX_ROWS:
             last = len(self._rows) - 1
@@ -131,7 +131,7 @@ class EventLogModel(QAbstractTableModel):
         self.endInsertRows()
 
     def clear(self) -> None:
-        """Removes every event."""
+        """Removes all the events."""
         self.beginResetModel()
         self._rows.clear()
         self.endResetModel()
@@ -158,7 +158,7 @@ class EventFilterProxy(QSortFilterProxyModel):
             self.invalidateRowsFilter()
 
     def filterAcceptsRow(self, source_row: int, source_parent) -> bool:
-        """Accepts the events whose type the filter shows."""
+        """Accepts the events of the type chosen in the filter."""
         kinds = self.FILTERS[self._key]
         if kinds is None:
             return True
@@ -167,17 +167,17 @@ class EventFilterProxy(QSortFilterProxyModel):
 
 
 class EventFeedDelegate(QStyledItemDelegate):
-    """Paints each event as a two-line row: badge and time, then the description.
+    """Paints each event in two lines: badge and time, then the description.
 
-    ALERT rows get an R50 fill and a 3 px R600 bar; selection P50; hover N50.
+    ALERT rows are painted red with a bar on the left.
     """
 
     def sizeHint(self, option: QStyleOptionViewItem, index) -> QSize:
-        """Every row is `ROW_HEIGHT` tall."""
+        """All the rows are `ROW_HEIGHT` tall."""
         return QSize(option.rect.width(), ROW_HEIGHT)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
-        """Paints one event (see the class docstring)."""
+        """Paints one event."""
         rect = option.rect
         kind = index.data(EventLogModel.TypeRole) or "INFO"
         time = index.data(EventLogModel.TimeRole)
@@ -213,7 +213,7 @@ class EventFeedDelegate(QStyledItemDelegate):
 
 
 class EventList(QListView):
-    """The list of events, with copy (Ctrl+C) and tooltips for cut descriptions."""
+    """List of events, with copy (Ctrl+C) and tooltips for long descriptions."""
     def __init__(self, model, parent: QWidget | None = None):
         super().__init__(parent)
         self.setModel(model)
@@ -238,7 +238,7 @@ class EventList(QListView):
 
     @Slot()
     def copy_selection(self) -> None:
-        """Copies the selected events as tab-separated lines (time, type, description)."""
+        """Copies the selected events, one per line separated by tabs (time, type, description)."""
         rows = sorted({index.row() for index in self.selectionModel().selectedIndexes()})
         model = self.model()
         lines = ["\t".join(model.index(row, column).data() or "" for column in range(3)) for row in rows]
@@ -246,7 +246,7 @@ class EventList(QListView):
             QGuiApplication.clipboard().setText("\n".join(lines))
 
     def viewportEvent(self, event) -> bool:
-        """Shows a tooltip only for descriptions cut by the row's width."""
+        """Shows a tooltip only if the description does not fit in the row."""
         if event.type() == event.Type.ToolTip:
             index = self.indexAt(event.pos())
             text = index.data(EventLogModel.MessageRole) if index.isValid() else None
@@ -260,7 +260,7 @@ class EventList(QListView):
         return super().viewportEvent(event)
 
     def paintEvent(self, event) -> None:
-        """Paints the rows, or a message when there are none to show."""
+        """Paints the rows, or a message if there are none."""
         super().paintEvent(event)
         model = self.model()
         if model.rowCount() == 0:
@@ -273,10 +273,10 @@ class EventList(QListView):
 
 
 class EventLogPanel(Panel):
-    """Event log panel: the list, its type filter and the export / clear menu.
+    """Event log panel: the list, the filter and the menu to export or clear.
 
     Args:
-        settings: Where the chosen filter is remembered.
+        settings: Where the chosen filter is saved.
         parent: Parent widget.
     """
     def __init__(self, settings: QSettings, parent: QWidget | None = None):
@@ -289,7 +289,7 @@ class EventLogPanel(Panel):
         self.events = EventList(self.proxy)
         self.body_layout().addWidget(self.events)
 
-        # Just wide enough for the longest filter in its popup row (bold when current, check mark).
+        # Wide enough for the longest filter name
         widest = max(QFontMetrics(Type.font("body-strong")).horizontalAdvance(label) for _, label in Log.FILTERS)
         self.filter_combo = Combo([label for _, label in Log.FILTERS], size="sm", width=widest + _FILTER_CHROME,
                                   accessible_name=Log.FILTER_NAME)
@@ -323,17 +323,17 @@ class EventLogPanel(Panel):
         Args:
             kind: "INFO", "ERROR" or "ALERT".
             message: Description.
-            when: Time of the event; None uses the current time.
+            when: Time of the event. If None, the current time.
         """
         self.model.add_event(kind, message, when)
 
     def total(self) -> int:
-        """Returns the number of events in the log, whatever the filter shows."""
+        """Returns the total number of events (without the filter)."""
         return self.model.rowCount()
 
     @Slot()
     def focus_events(self) -> None:
-        """Focuses the list (Ctrl+L) and selects the newest event if none is."""
+        """Focuses the list (Ctrl+L) and selects the newest event if none is selected."""
         self.events.setFocus(Qt.FocusReason.ShortcutFocusReason)
         if not self.events.currentIndex().isValid() and self.proxy.rowCount():
             self.events.setCurrentIndex(self.proxy.index(0, 0))
@@ -363,7 +363,7 @@ class EventLogPanel(Panel):
 
     @Slot()
     def export_csv(self) -> None:
-        """Opens Windows' save dialog (native, so it is modal) and writes the visible rows."""
+        """Opens the Windows save dialog and saves the visible rows in a CSV file."""
         stamp = QDateTime.currentDateTime().toString("yyyyMMdd-HHmmss")
         default = str(Path.home() / Log.EXPORT_FILE_NAME.format(stamp=stamp))
         path, _ = QFileDialog.getSaveFileName(self, Log.EXPORT_DIALOG_TITLE, default, Log.EXPORT_FILTER)
@@ -372,7 +372,7 @@ class EventLogPanel(Panel):
 
     def _write_csv(self, path: str) -> None:
         try:
-            # UTF-8 with a BOM: without it Excel on Windows reads accented file names as mojibake.
+            # UTF-8 with BOM, so Excel shows the accents correctly
             with open(path, "w", newline="", encoding="utf-8-sig") as handle:
                 writer = csv.writer(handle)
                 writer.writerow(Log.CSV_HEADER)

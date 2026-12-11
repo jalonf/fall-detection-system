@@ -30,7 +30,7 @@ EXPECTED_REQUIRED = {
 
 @pytest.mark.parametrize("section", q.SECTIONS, ids=lambda section: section.key)
 def test_required_questions_per_section(section):
-    """Each section requires exactly its CHOICE and NUMBER questions, in the form's order."""
+    """Each section requires its CHOICE and NUMBER questions, in the order of the form."""
     required = [question.key for question in q.questions_in(section) if question.required]
     assert required == EXPECTED_REQUIRED[section.key]
 
@@ -42,7 +42,7 @@ def test_only_check_questions_are_optional():
 
 
 def test_sections_split_the_questions_without_gaps():
-    """Every question belongs to exactly one section, and the sections keep the questions' order."""
+    """Each question is in only one section, and the sections keep the order of the questions."""
     by_section = [question for section in q.SECTIONS for question in q.questions_in(section)]
     assert by_section == list(q.QUESTIONS)
 
@@ -54,7 +54,7 @@ def test_question_keys_are_unique():
 
 
 def test_choice_questions_have_numeric_options():
-    """Every CHOICE has at least two options, each with a distinct number the model reads."""
+    """Each CHOICE has at least two options, each one with a different number for the model."""
     for question in q.QUESTIONS:
         if question.kind == q.CHOICE:
             values = [value for _, value in question.options]
@@ -64,7 +64,7 @@ def test_choice_questions_have_numeric_options():
 
 
 def test_number_questions_have_a_valid_range():
-    """Every NUMBER has a minimum below its maximum; the age starts at 65 as in the risk dataset."""
+    """Each NUMBER has a minimum lower than its maximum, and the age starts at 65 like in the risk dataset."""
     for question in q.QUESTIONS:
         if question.kind == q.NUMBER:
             assert question.minimum < question.maximum
@@ -88,6 +88,6 @@ def test_is_admin_without_a_role():
 
 
 def test_sign_up_never_offers_the_administrator_role():
-    """Sign-up offers the monitoring roles only; every one of them is a valid role."""
+    """Sign-up only offers the monitoring roles, and all of them are valid roles."""
     assert ADMINISTRATOR not in SIGNUP_ROLES
     assert set(SIGNUP_ROLES) < set(ROLES)

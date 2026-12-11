@@ -1,7 +1,7 @@
-"""Status indicator: shape + colour + text, so the state never depends on colour alone.
+"""Status indicator: shape, colour and text, so the state is not shown only with colour.
 
-idle / finished: 8 px square N400 · starting: spinner P600 · stopping: spinner A600 ·
-live: 8 px circle G600 (G500 on dark) · error: 12 px triangle R600 · alert: the triangle pulsing.
+idle / finished: grey square · starting: blue spinner · stopping: amber spinner ·
+live: green circle · error: red triangle · alert: blinking red triangle.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ _GAP = 8
 
 
 def paint_triangle(painter: QPainter, rect: QRectF, color: QColor, mark: QColor) -> None:
-    """Filled warning triangle with an exclamation mark, fitted in `rect`."""
+    """Paints a warning triangle with an exclamation mark inside `rect`."""
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     w, h = rect.width(), rect.height()
@@ -39,11 +39,11 @@ def paint_triangle(painter: QPainter, rect: QRectF, color: QColor, mark: QColor)
 
 
 class StatusIndicator(QWidget):
-    """Shape, colour and text of a monitoring state, so it never depends on colour alone.
+    """Shows the monitoring state with a shape, a colour and a text.
 
     Args:
         on_dark: Colours for a dark background.
-        reserve: Texts it may show; its width fits the widest, so it never relayouts.
+        reserve: Texts it can show. Its width fits the longest, so its size does not change.
         parent: Parent widget.
     """
     KINDS = ("idle", "starting", "live", "stopping", "error", "finished", "alert")
@@ -65,7 +65,7 @@ class StatusIndicator(QWidget):
         """Changes the state shown.
 
         Args:
-            kind: One of `KINDS`; it picks the shape and colour.
+            kind: One of `KINDS` (it decides the shape and colour).
             text: Text next to the shape.
         """
         self._kind = kind
@@ -87,7 +87,7 @@ class StatusIndicator(QWidget):
         return self._text
 
     def set_pulse_phase(self, phase: float) -> None:
-        """Moves the alert triangle's colour along the pulse.
+        """Changes the colour of the alert triangle while it blinks.
 
         Args:
             phase: 0 (R600) to 1 (R300).
@@ -113,7 +113,7 @@ class StatusIndicator(QWidget):
         self._rotation.stop()
 
     def sizeHint(self) -> QSize:
-        """Preferred size: shape, gap and the widest reserved text."""
+        """Preferred size: shape, space and the longest reserved text."""
         metrics = QFontMetrics(Type.font("body-strong"))
         text_width = max(metrics.horizontalAdvance(self._text), self._reserved)
         return QSize(_BOX + _GAP + text_width + 1, Type.line_height("body-strong"))
