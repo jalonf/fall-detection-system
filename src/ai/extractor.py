@@ -14,11 +14,6 @@ logger = logging.getLogger(__name__)
 LEFT_HIP, RIGHT_HIP = 23, 24
 
 
-def _center_on_hips(coords: np.ndarray) -> np.ndarray:
-    """Centres the pose on the hips, so it does not matter where the person is standing."""
-    return coords - (coords[LEFT_HIP] + coords[RIGHT_HIP]) / 2
-
-
 class MediaPipeExtractor:
     """Gets the 3D pose of one person in each frame using MediaPipe.
 
@@ -95,9 +90,10 @@ class MediaPipeExtractor:
             logger.debug("No pose detected in the current frame.")
             return None
 
-        # 4. 3D points in metres, centred on the hips (this is what the GRU receives)
+        # 4. 3D points in metres (this is what the GRU receives). MediaPipe already gives them with the
+        #    origin in the middle of the hips, so it does not matter where the person is standing
         landmarks_3d = result.pose_world_landmarks[0]
-        pose = _center_on_hips(np.array([(lm.x, lm.y, lm.z) for lm in landmarks_3d], dtype=np.float32))
+        pose = np.array([(lm.x, lm.y, lm.z) for lm in landmarks_3d], dtype=np.float32)
 
         # 5. 2D points on the image, used to draw the skeleton
         landmarks_2d = result.pose_landmarks[0]
