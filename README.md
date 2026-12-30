@@ -37,7 +37,7 @@ or "Detener" (administrators do not use the alert thread). The log shows the nam
 wrote each line.
 
 1. **Video thread** (`VideoThread`): reads a camera or a video file and, for each frame:
-   * **Pose:** `MediaPipeExtractor` gets the 33 body points in 3D (meters), centred on the hips so
+   * **Pose:** `MediaPipeExtractor` gets the 33 body points in 3D (meters), already centred on the hips by MediaPipe, so
      the position of the person in the room does not matter.
    * **Privacy:** the face is blurred.
    * **Fall detection:** the pose (33 × 3 = 99 values) is sent to the fall detection thread.
@@ -96,18 +96,18 @@ hysteresis of the application:
 
 | | 30 FPS model | 15 FPS model |
 |---|---|---|
-| Window accuracy | 0.958 ± 0.010 | 0.957 ± 0.012 |
-| Window precision | 0.959 ± 0.012 | 0.962 ± 0.011 |
-| Window recall | 0.956 ± 0.019 | 0.952 ± 0.021 |
-| Window F1 | 0.957 ± 0.011 | 0.957 ± 0.013 |
-| Window ROC AUC | 0.988 ± 0.005 | 0.987 ± 0.004 |
-| Fall videos that raise an alarm | 99.5 ± 0.3 % | 99.5 ± 0.5 % |
-| Normal-activity videos that raise a false alarm | 7.1 ± 1.9 % | 7.2 ± 2.1 % |
+| Window accuracy | 0.959 ± 0.009 | 0.955 ± 0.009 |
+| Window precision | 0.960 ± 0.011 | 0.958 ± 0.007 |
+| Window recall | 0.958 ± 0.017 | 0.952 ± 0.018 |
+| Window F1 | 0.959 ± 0.010 | 0.955 ± 0.009 |
+| Window ROC AUC | 0.988 ± 0.005 | 0.987 ± 0.003 |
+| Fall videos that raise an alarm | 99.4 ± 0.4 % | 99.5 ± 0.5 % |
+| Normal-activity videos that raise a false alarm | 7.4 ± 1.3 % | 7.6 ± 2.1 % |
 
 The clips are short (about 1.9 s) and some normal activities look like a fall, so the false alarm
 rate is per clip, not per hour of real monitoring. The confusion matrices in `docs/` add up the 5
-groups instead of averaging them, so their values are a bit different from the table (at 15 FPS, 73
-of the 1,006 normal-activity videos raise a false alarm: 7.3 %, against the 7.2 % mean of the table).
+groups instead of averaging them, so their values are a bit different from the table (at 30 FPS, 75
+of the 1,006 normal-activity videos raise a false alarm: 7.5 %, against the 7.4 % mean of the table).
 
 ---
 
